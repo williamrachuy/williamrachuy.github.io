@@ -46,17 +46,24 @@ let UI = {sel:null, view:0, busy:false};
 const save = () => { try { localStorage.setItem('lotrcube.draft', JSON.stringify(DR)); } catch (e) {} };
 const load = () => { try { return JSON.parse(localStorage.getItem('lotrcube.draft') || 'null'); } catch (e) { return null; } };
 
-function planFor(n, quick) {
+/* each player ends with 45 Free Peoples (companions included) and 45 Shadow (owner's rules); 4 seats draft a 180/180 block cube to the last card */
+const PER = 45;
+const split = (t, max = 12) => { const r = Math.max(1, Math.ceil(t / max)), b = Math.floor(t / r), x = t - b * r; return Array.from({length:r}, (_, i) => b + (i >= r - x ? 1 : 0)); };
+function planFor(n, quick, nComp) {
   const q = r => quick ? Math.max(1, Math.ceil(r / 3)) : r;
   if (n === 2) return {comp:null, fp:{kind:'hs', rounds:q(15), size:12, picks:3}, sh:{kind:'hs', rounds:q(15), size:12, picks:3}};
   if (n === 3) return {comp:{kind:'booster', packs:[[11, 8]]}, fp:{kind:'booster', packs:(quick ? [[12, 9], [13, 10]] : [[12, 9], [12, 9], [12, 9], [13, 10]])}, sh:{kind:'booster', packs:Array(q(5)).fill([12, 9])}};
-  return {comp:{kind:'booster', packs:[[8, 8]]}, fp:{kind:'booster', packs:(quick ? [[12, 12], [13, 13]] : [[12, 12], [12, 12], [12, 12], [13, 13]])}, sh:{kind:'booster', packs:Array(q(5)).fill([12, 12])}};
+  // 4 seats: every dealt card is drafted (pack size = picks)
+  const per = quick ? Math.ceil(PER / 3) : PER, ce = Math.min(quick ? 3 : 8, Math.floor(nComp / n));
+  const all = t => split(t).map(k => [k, k]);
+  return {comp:ce ? {kind:'booster', packs:[[ce, ce]]} : null, fp:{kind:'booster', packs:all(per - ce)}, sh:{kind:'booster', packs:all(per)}};
 }
 
 function newDraft(cubeKey, n, quick, threaded) {
   const all = expand(cubeKey);
   const by = k => shuffle(all.filter(id => cat(CARD[id]) === k));
-  const plan = planFor(n, quick);
+  const comps = by('comp');
+  const plan = planFor(n, quick, comps.length);
   const seats = Array.from({length:n}, (_, i) => ({name:i === 0 ? 'You' : 'Bot ' + i, bot:i > 0, pool:[]}));
   const phases = [];
   phases.push({kind:'open', label:'The One Ring', pool:by('ring'), order:seats.map((_, i) => i), turn:0});
@@ -67,9 +74,10 @@ function newDraft(cubeKey, n, quick, threaded) {
     if (!p.length) continue;
     phases.push({kind:'open', label:'Site ' + s, pool:p, order:seats.map((_, i) => (i + s - 1) % n).slice(0, Math.min(n, p.length)), turn:0});
   }
-  let fpPool = by('fp');
-  if (plan.comp) phases.push(boosterPhase('Companions', by('comp'), plan.comp.packs, n));
-  else fpPool = shuffle(fpPool.concat(by('comp')));
+  // companions not dealt in the companion packs go into the Free Peoples packs
+  const nc = plan.comp ? Math.min(comps.length, n * plan.comp.packs.reduce((t, [k]) => t + k, 0)) : 0;
+  if (plan.comp) phases.push(boosterPhase('Companions', comps.slice(0, nc), plan.comp.packs, n));
+  const fpPool = shuffle(by('fp').concat(comps.slice(nc)));
   if (n === 2 && threaded) phases.push({kind:'hs2', label:'Free Peoples ⇄ Shadow', pools:[fpPool, by('sh')], rounds:plan.fp.rounds, size:12, picks:3, round:0, packs:null});
   else {
     phases.push(plan.fp.kind === 'hs' ? hsPhase('Free Peoples', fpPool, plan.fp, n) : boosterPhase('Free Peoples', fpPool, plan.fp.packs, n));
@@ -217,7 +225,8 @@ function setup() {
   const plans = {
     2:SET.threaded ? ['Ring → Ring-bearer → Sites 1–9 (open)', 'Free Peoples + Shadow at once: 12 hidden per pack, 3 picks each', 'You work one pack while your opponent works the other, then swap'] : ['Ring → Ring-bearer → Sites 1–9 (open)', 'Free Peoples: hunter-scavenger, 12 cards, 3 picks each', 'Shadow: hunter-scavenger, 12 cards, 3 picks each'],
     3:['Ring → Ring-bearer → Sites 1–9 (open)', 'Companions: 11 dealt, draft 8', 'Free Peoples: 12 → 9 (×3), 13 → 10', 'Shadow: 12 → 9 (×5)'],
-    4:['Ring → Ring-bearer → Sites 1–9 (open)', 'Companions: 8 dealt, draft all', 'Free Peoples: 12 (×3), 13 — draft all', 'Shadow: 12 (×5) — draft all'],
+    4:(() => { const pl = planFor(4, SET.quick, expand(S.cube).filter(id => cat(CARD[id]) === 'comp').length), sz = ps => ps.map(([k]) => k).join(', ');
+      return ['Ring → Ring-bearer → Sites 1–9 (open)', pl.comp ? `Companions: ${pl.comp.packs[0][0]} each — draft all` : 'Companions in Free Peoples packs', `Free Peoples: packs of ${sz(pl.fp.packs)} — draft all`, `Shadow: packs of ${sz(pl.sh.packs)} — draft all`]; })(),
   };
   const q = cubeOf(S.cube);
   $('#main').innerHTML = `<div class="setup">

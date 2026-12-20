@@ -10,9 +10,9 @@ window.RulesPage = function () {
       <tr><th>Ring</th><td>Open draft</td><td>1× Isildur's Bane, 2× Ruling Ring · face-down</td><td>1× Isildur's Bane, 3× Ruling Ring · face-down</td></tr>
       <tr><th>Ring-bearer</th><td>Hunter-scavenger</td><td>Hunter-scavenger, C starts, counter-clockwise</td><td>Hunter-scavenger, D starts, counter-clockwise</td></tr>
       <tr><th>Sites</th><td>—</td><td>Piles [1,4,7] [2,5,8] [3,6,9], pass</td><td>Piles [1,6] [2,7] [3,8] [4,9]; each gets a Bridge (5)</td></tr>
-      <tr><th>Companions</th><td>In FP packs</td><td>11 dealt → draft 8</td><td>8 dealt → draft all</td></tr>
-      <tr><th>Free Peoples</th><td>12 face-down, 3 picks each ×15</td><td>12 → 9 ×3, then 13 → 10</td><td>12 ×3, then 13 · all</td></tr>
-      <tr><th>Shadow</th><td>Same as FP</td><td>12 → 9 ×5</td><td>12 ×5 · all</td></tr>
+      <tr><th>Companions</th><td>In FP packs</td><td>11 dealt → draft 8</td><td>8 each · all</td></tr>
+      <tr><th>Free Peoples</th><td>12 face-down, 3 picks each ×15</td><td>12 → 9 ×3, then 13 → 10</td><td>Rest of 45 each, packs ≤ 12 · all</td></tr>
+      <tr><th>Shadow</th><td>Same as FP</td><td>12 → 9 ×5</td><td>45 each, packs ≤ 12 · all</td></tr>
       <tr><th>Result</th><td colspan="3">1 Ring · 1 Ring-bearer · 45 Free Peoples · 45 Shadow · 9 sites (1–9)</td></tr>
     </table>
     <ul>
