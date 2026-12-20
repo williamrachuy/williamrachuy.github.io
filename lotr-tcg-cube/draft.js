@@ -53,7 +53,7 @@ function planFor(n, quick) {
   return {comp:{kind:'booster', packs:[[8, 8]]}, fp:{kind:'booster', packs:(quick ? [[12, 12], [13, 13]] : [[12, 12], [12, 12], [12, 12], [13, 13]])}, sh:{kind:'booster', packs:Array(q(5)).fill([12, 12])}};
 }
 
-function newDraft(cubeKey, n, quick) {
+function newDraft(cubeKey, n, quick, threaded) {
   const all = expand(cubeKey);
   const by = k => shuffle(all.filter(id => cat(CARD[id]) === k));
   const plan = planFor(n, quick);
@@ -70,9 +70,12 @@ function newDraft(cubeKey, n, quick) {
   let fpPool = by('fp');
   if (plan.comp) phases.push(boosterPhase('Companions', by('comp'), plan.comp.packs, n));
   else fpPool = shuffle(fpPool.concat(by('comp')));
-  phases.push(plan.fp.kind === 'hs' ? hsPhase('Free Peoples', fpPool, plan.fp, n) : boosterPhase('Free Peoples', fpPool, plan.fp.packs, n));
-  phases.push(plan.sh.kind === 'hs' ? hsPhase('Shadow', by('sh'), plan.sh, n) : boosterPhase('Shadow', by('sh'), plan.sh.packs, n));
-  DR = {cube:cubeKey, n, quick, seats, phases, pi:0, log:[], done:false, t:Date.now()};
+  if (n === 2 && threaded) phases.push({kind:'hs2', label:'Free Peoples ⇄ Shadow', pools:[fpPool, by('sh')], rounds:plan.fp.rounds, size:12, picks:3, round:0, packs:null});
+  else {
+    phases.push(plan.fp.kind === 'hs' ? hsPhase('Free Peoples', fpPool, plan.fp, n) : boosterPhase('Free Peoples', fpPool, plan.fp.packs, n));
+    phases.push(plan.sh.kind === 'hs' ? hsPhase('Shadow', by('sh'), plan.sh, n) : boosterPhase('Shadow', by('sh'), plan.sh.packs, n));
+  }
+  DR = {cube:cubeKey, n, quick, threaded:!!threaded, seats, phases, pi:0, log:[], done:false, t:Date.now()};
   startPhase(); save();
 }
 function boosterPhase(label, pool, packs, n) { return {kind:'booster', label, pool, packs, round:0, picked:0, cur:null}; }
@@ -83,6 +86,24 @@ function startPhase() {
   const p = PH(); if (!p) { DR.done = true; return; }
   if (p.kind === 'booster') dealBooster(p);
   if (p.kind === 'hs') dealHS(p);
+  if (p.kind === 'hs2') dealHS2(p);
+}
+function mkPack(pool, size, picks, start) {
+  const per = Math.min(size, pool.length);
+  if (per < DR.n) return null;
+  return {cards:pool.splice(0, per).map(id => ({id, up:false})), left:DR.seats.map(() => Math.min(picks, Math.floor(per / DR.n))), turn:start % DR.n};
+}
+function hs2Mine(p) {
+  let m = p.packs.map((k, i) => !k.done && k.turn === 0 ? i : -1).filter(i => i >= 0);
+  if (m.length === 2) m = [p.lastPi == null ? 0 : 1 - p.lastPi];
+  return m;
+}
+function dealHS2(p) {
+  p.lastPi = null;
+  p.packs = [mkPack(p.pools[0], p.size, p.picks, p.round), mkPack(p.pools[1], p.size, p.picks, p.round + 1)];
+  p.packs.forEach(k => { if (k) k.done = false; });
+  if (!p.packs[0] && !p.packs[1]) return nextPhase();
+  p.packs = p.packs.map(k => k || {cards:[], left:[0, 0], turn:0, done:true});
 }
 function dealBooster(p) {
   const [size, picks] = p.packs[p.round];
@@ -139,25 +160,36 @@ function boosterPick(id) {
     const c = p.cur, n = DR.n; p.cur = c.map((_, i) => c[(i - p.dir + n) % n]);
   }
 }
-function hsCanReveal(p, si) { return p.cur.left.some((l, i) => i !== si && l > 0) && p.cur.cards.some(x => !x.up); }
-function hsAct(si, idx, mode) { // mode: take | reveal
-  const p = PH(), cur = p.cur, card = cur.cards[idx];
+function hsCanReveal(cur, si) { return cur.left.some((l, i) => i !== si && l > 0) && cur.cards.some(x => !x.up); }
+function hsMove(cur, si, idx, mode) { // returns true when the pack is finished
+  const card = cur.cards[idx];
   if (mode === 'reveal') { card.up = true; if (si !== 0) DR.log.unshift(`${DR.seats[si].name} revealed ${CARD[card.id].name}`); }
   else { DR.seats[si].pool.push(card.id); cur.cards.splice(idx, 1); cur.left[si]--; if (si !== 0) DR.log.unshift(`${DR.seats[si].name} took ${card.up ? CARD[card.id].name : 'a hidden card'}`); }
-  // next turn: next seat with picks left
-  if (cur.left.every(l => l <= 0) || !cur.cards.length) { p.round++; if (p.round >= p.rounds) nextPhase(); else dealHS(p); return; }
+  DR.log.length = Math.min(DR.log.length, 30);
+  if (cur.left.every(l => l <= 0) || !cur.cards.length) return true;
   let t = cur.turn; for (let k = 0; k < DR.n; k++) { t = (t + 1) % DR.n; if (cur.left[t] > 0) break; } cur.turn = t;
+  return false;
 }
-function hsBot(si) {
-  const p = PH(), cur = p.cur, seat = DR.seats[si];
+function hsAct(si, idx, mode, pi) {
+  const p = PH();
+  if (p.kind === 'hs2') {
+    if (hsMove(p.packs[pi], si, idx, mode)) p.packs[pi].done = true;
+    if (p.packs.every(k => k.done)) { p.round++; if (p.round >= p.rounds) nextPhase(); else dealHS2(p); }
+    return;
+  }
+  if (hsMove(p.cur, si, idx, mode)) { p.round++; if (p.round >= p.rounds) nextPhase(); else dealHS(p); }
+}
+function hsBot(si, pi) {
+  const p = PH(), cur = p.kind === 'hs2' ? p.packs[pi] : p.cur, seat = DR.seats[si];
+  const go = (i, m) => hsAct(si, i, m, pi);
   const ups = cur.cards.map((x, i) => [x, i]).filter(([x]) => x.up);
   const downs = cur.cards.map((x, i) => [x, i]).filter(([x]) => !x.up);
   const bu = ups.length ? ups.reduce((b, [x, i]) => { const v = score(seat, x.id); return v > b.v ? {i, v} : b; }, {i:-1, v:-1e9}) : {i:-1, v:-1e9};
-  if (bu.i >= 0 && (bu.v > 3.6 || !downs.length)) return hsAct(si, bu.i, 'take');
+  if (bu.i >= 0 && (bu.v > 3.6 || !downs.length)) return go(bu.i, 'take');
   const [x, i] = downs[Math.random() * downs.length | 0];
   const v = score(seat, x.id);
-  if (v > 3 || !hsCanReveal(p, si)) return hsAct(si, i, 'take');
-  hsAct(si, i, 'reveal');
+  if (v > 3 || !hsCanReveal(cur, si)) return go(i, 'take');
+  go(i, 'reveal');
 }
 /* run bots until it's the human's turn */
 function advance() {
@@ -166,6 +198,7 @@ function advance() {
     const p = PH(); if (!p) { DR.done = true; break; }
     if (p.kind === 'open') { const si = p.order[p.turn]; if (si === 0) break; openPick(best(DR.seats[si], p.pool)); continue; }
     if (p.kind === 'hs') { if (p.cur.turn === 0) break; hsBot(p.cur.turn); continue; }
+    if (p.kind === 'hs2') { const pi = p.packs.findIndex(k => !k.done && k.turn !== 0); if (pi < 0) break; hsBot(p.packs[pi].turn, pi); continue; }
     break; // booster waits on human
   }
   save();
@@ -179,10 +212,10 @@ window.DraftPage = function () {
   if (!DR) return setup();
   advance(); drawDraft();
 };
-let SET = {n:2, quick:false};
+let SET = {n:2, quick:false, threaded:true};
 function setup() {
   const plans = {
-    2:['Ring → Ring-bearer → Sites 1–9 (open)', 'Free Peoples: hunter-scavenger, 12 cards, 3 picks each', 'Shadow: hunter-scavenger, 12 cards, 3 picks each'],
+    2:SET.threaded ? ['Ring → Ring-bearer → Sites 1–9 (open)', 'Free Peoples + Shadow at once: 12 hidden per pack, 3 picks each', 'You work one pack while your opponent works the other, then swap'] : ['Ring → Ring-bearer → Sites 1–9 (open)', 'Free Peoples: hunter-scavenger, 12 cards, 3 picks each', 'Shadow: hunter-scavenger, 12 cards, 3 picks each'],
     3:['Ring → Ring-bearer → Sites 1–9 (open)', 'Companions: 11 dealt, draft 8', 'Free Peoples: 12 → 9 (×3), 13 → 10', 'Shadow: 12 → 9 (×5)'],
     4:['Ring → Ring-bearer → Sites 1–9 (open)', 'Companions: 8 dealt, draft all', 'Free Peoples: 12 (×3), 13 — draft all', 'Shadow: 12 (×5) — draft all'],
   };
@@ -190,6 +223,7 @@ function setup() {
   $('#main').innerHTML = `<div class="setup">
     <h2 style="font-size:20px">${q.name} Draft</h2>
     <div class="row"><span class="lbl">Seats</span><div class="bigseat">${[2, 3, 4].map(n => `<button data-n="${n}" class="${SET.n === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    ${SET.n === 2 ? `<div class="row"><span class="lbl">Method</span><div class="seg"><button data-t="1" class="${SET.threaded ? 'on' : ''}">Threaded</button><button data-t="0" class="${!SET.threaded ? 'on' : ''}">Sequential</button></div></div>` : ''}
     <div class="row"><span class="lbl">Length</span><div class="seg"><button data-q="0" class="${!SET.quick ? 'on' : ''}">Full</button><button data-q="1" class="${SET.quick ? 'on' : ''}">Quick</button></div></div>
     <ol class="plan">${plans[SET.n].map(x => `<li>${x}</li>`).join('')}</ol>
     <div class="row" style="justify-content:flex-end;margin-bottom:0"><button class="btn gold" id="go">${svgi('draft')}Start draft</button></div>
@@ -197,7 +231,8 @@ function setup() {
   $('#main').onclick = e => {
     const b = e.target.closest('[data-n]'); if (b) { SET.n = +b.dataset.n; return setup(); }
     const qq = e.target.closest('[data-q]'); if (qq) { SET.quick = qq.dataset.q === '1'; return setup(); }
-    if (e.target.closest('#go')) { newDraft(S.cube, SET.n, SET.quick); UI = {sel:null, view:0}; advance(); drawDraft(); }
+    const tt = e.target.closest('[data-t]'); if (tt) { SET.threaded = tt.dataset.t === '1'; return setup(); }
+    if (e.target.closest('#go')) { newDraft(S.cube, SET.n, SET.quick, SET.threaded); UI = {sel:null, view:0}; advance(); drawDraft(); }
   };
 }
 
@@ -227,6 +262,12 @@ function drawDraft() {
     status = `Pack ${p.round + 1}/${p.packs.length} · Pick ${p.picked + 1}/${p.limit} · ${p.dir > 0 ? 'pass left →' : '← pass right'}`;
     prog += (p.round + p.picked / p.limit) / p.packs.length / total;
     body = `<div class="packgrid" style="--cw:150px">${p.cur[0].map(id => `<div class="pk ${UI.sel === id ? 'picked' : ''}" data-pick="${id}">${cardHTML(CARD[id], 0, 'data-noopen')}</div>`).join('')}</div>`;
+  } else if (p.kind === 'hs2') {
+    const mine = hs2Mine(p);
+    turnSi = mine.length ? 0 : 1;
+    status = `Pack ${p.round + 1}/${p.rounds} · your picks left: FP ${p.packs[0].left[0]} · Shadow ${p.packs[1].left[0]}`;
+    prog += p.round / p.rounds / total;
+    body = `<div class="hs2">${p.packs.map((k, pi) => `<div class="hs2p ${mine.includes(pi) ? 'act' : ''}"><h4>${pi ? 'Shadow' : 'Free Peoples'} <span class="sub">${k.done ? 'done' : mine.includes(pi) ? 'your turn' : DR.seats[k.turn].name}</span></h4><div class="packgrid" style="--cw:110px;grid-template-columns:repeat(4,minmax(0,1fr))">${k.cards.map((x, i) => `<div class="flip ${x.up ? 'up' : ''}" data-hs="${i}" data-pi="${pi}" data-noopen><div class="in"><div class="bk">${BACK}</div><div class="fc">${x.up ? cardHTML(CARD[x.id], 0, 'data-noopen') : ''}</div></div></div>`).join('')}</div></div>`).join('')}</div>`;
   } else {
     const cur = p.cur; turnSi = cur.turn;
     status = `Pack ${p.round + 1}/${p.rounds} · your picks left ${cur.left[0]} · ${DR.seats[cur.turn].name}'s turn`;
@@ -252,7 +293,7 @@ function bindDraft() {
     const pk = e.target.closest('[data-pick]');
     if (pk) { const id = pk.dataset.pick; if (UI.sel === id) return doPick(id); UI.sel = id; return drawDraft(); }
     const hs = e.target.closest('[data-hs]');
-    if (hs) return hsClick(+hs.dataset.hs);
+    if (hs) return hsClick(+hs.dataset.hs, hs.dataset.pi != null ? +hs.dataset.pi : undefined);
   };
   $('#main').ondblclick = e => { const pk = e.target.closest('[data-pick]'); if (pk) doPick(pk.dataset.pick); };
 }
@@ -262,10 +303,11 @@ function doPick(id) {
   else if (p.kind === 'booster') boosterPick(id);
   UI.sel = null; advance(); drawDraft();
 }
-function hsClick(i) {
-  const p = PH(); if (p.cur.turn !== 0) return;
-  const x = p.cur.cards[i], c = CARD[x.id];
-  const canRev = !x.up && hsCanReveal(p, 0);
+function hsClick(i, pi) {
+  const p = PH(); const cur = pi != null ? p.packs[pi] : p.cur;
+  if (cur.turn !== 0 || cur.done || (pi != null && !hs2Mine(p).includes(pi))) return;
+  const x = cur.cards[i], c = CARD[x.id];
+  const canRev = !x.up && hsCanReveal(cur, 0);
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="mbox" style="flex-direction:column;align-items:center;max-width:420px"><div style="width:min(300px,70vw)">${cardHTML(c, 0, 'data-noopen')}</div>
     <div class="hs-actions"><button class="btn gold" data-a="take">Take${x.up ? '' : ' (hidden)'}</button>${canRev ? '<button class="btn" data-a="reveal">Reveal & return</button>' : ''}${x.up ? '<button class="btn" data-a="cancel">Cancel</button>' : ''}</div></div>`;
@@ -273,7 +315,8 @@ function hsClick(i) {
   m.onclick = e => {
     const a = e.target.closest('[data-a]'); if (!a) { if (e.target === m && x.up) m.remove(); return; }
     m.remove(); if (a.dataset.a === 'cancel') return;
-    hsAct(0, i, a.dataset.a); advance(); drawDraft();
+    if (pi != null) p.lastPi = pi;
+    hsAct(0, i, a.dataset.a, pi); advance(); drawDraft();
   };
 }
 function drawDone() {

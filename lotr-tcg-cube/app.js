@@ -28,7 +28,7 @@ const RARN = {C:'Common',U:'Uncommon',R:'Rare','R+':'Rare+',P:'Promo'};
 const SIDES = [['FP','Free Peoples'],['S','Shadow'],['Site','Sites'],['Ring','The One Ring']];
 const COUNTS_IN = {}; // id -> {cubeKey:count}
 D.cubes.forEach(q => q.list.forEach(([id, n]) => (COUNTS_IN[id] = COUNTS_IN[id] || {})[q.key] = n));
-const IMG = c => 'https://i.lotrtcgpc.net/' + c.img;
+const IMG = c => 'https://cdn.lotrtcgpc.net/cards/' + c.img;
 const WIKI = c => `https://lotrtcgwiki.com/wiki/lotr${String(c.set).padStart(2,'0')}${String(c.num).padStart(3,'0')}`;
 const cultIdx = c => { const i = CULT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
 const isChar = c => c.ty === 'Companion' || c.ty === 'Ally' || c.ty === 'Minion';
@@ -142,7 +142,7 @@ const GROUPS = {
   cu:  {name:'Culture', key:c => c.cu, order:k => cultIdx(k), label:k => `${glyph(k)}<h3>${k === 'Ring' ? 'The One Ring' : k}</h3>`},
   ty:  {name:'Type', key:c => c.ty, order:k => TYPES.indexOf(k), label:k => `<span class="glyph" style="--cc:#cfa95e">${svgi(k)}</span><h3>${k}</h3>`},
   sk:  {name:'Side', key:c => c.sk, order:k => SIDES.findIndex(s => s[0] === k), label:k => `<h3>${SIDES.find(s => s[0] === k)[1]}</h3>`},
-  tw:  {name:'Twilight', key:c => c.ty === 'Site' ? 'Site' : (c.tw ?? '–'), order:k => k === 'Site' ? 99 : +k, label:k => k === 'Site' ? '<h3>Sites</h3>' : `<span class="glyph" style="--cc:#c6d2e6">${svgi('twilight')}</span><h3>Twilight ${k}</h3>`},
+  tw:  {name:'Twilight', key:c => c.ty === 'Site' ? 'Site' : (c.tw ?? '–'), order:k => k === 'Site' ? 99 : +k, label:k => k === 'Site' ? '<h3>Sites</h3>' : `${twi(+k, 24)}<h3>Twilight ${k}</h3>`},
   set: {name:'Set', key:c => c.set, order:k => +k, label:k => `<h3>${ROMAN[k]} · ${SETN[k]}</h3>`},
   r:   {name:'Rarity', key:c => c.r, order:k => RAR.indexOf(k), label:k => `<h3><span class="rar ${rarCls(k)}">${k}</span> ${RARN[k]}</h3>`},
   race:{name:'Race', key:c => c.race || '—', order:k => k === '—' ? 'zz' : k, label:k => `<h3>${k}</h3>`},
@@ -165,11 +165,11 @@ function gtext(s) {
 }
 function fallback(c) {
   const st = [];
-  if (c.str != null) st.push(svgi('strength') + c.str);
-  if (c.vit != null) st.push(svgi('vitality') + c.vit);
-  if (c.res != null) st.push(svgi('resistance') + c.res);
-  if (c.site != null && c.ty !== 'Site') st.push(svgi('sitenum') + c.site);
-  return `<div class="fb" style="--cc:${CULT[c.cu]}"><div class="ft"><span class="tw">${c.ty === 'Site' ? c.site : (c.tw ?? '')}</span><span>${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}</span></div>${c.st ? `<div class="fs">${esc(c.st)}</div>` : ''}<div class="fs" style="font-style:normal;font-size:.85em">${glyph(c.cu, 14)} ${c.ty}${c.race ? ' · ' + c.race : ''}</div><div class="fx gtext">${gtext(c.g)}</div><div class="fst">${st.join(' ')}</div></div>`;
+  if (c.str != null) st.push(stati('strength') + c.str);
+  if (c.vit != null) st.push(stati('vitality') + c.vit);
+  if (c.res != null) st.push(stati('resistance') + c.res);
+  if (c.site != null && c.ty !== 'Site') st.push(stati('sitenum') + c.site);
+  return `<div class="fb" style="--cc:${CULT[c.cu]}"><div class="ft">${c.ty === 'Site' ? `<span class="tw">${c.site}</span>` : c.tw != null ? twi(c.tw) : ''}<span>${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}</span></div>${c.st ? `<div class="fs">${esc(c.st)}</div>` : ''}<div class="fs" style="font-style:normal;font-size:.85em">${glyph(c.cu, 14)} ${c.ty}${c.race ? ' · ' + c.race : ''}</div><div class="fx gtext">${gtext(c.g)}</div><div class="fst">${st.join(' ')}</div></div>`;
 }
 window.__fb = el => { const h = el.closest('[data-id]'); if (!h) return; const c = CARD[h.dataset.id]; el.outerHTML = fallback(c); };
 const imgTag = c => `<img loading="lazy" decoding="async" src="${IMG(c)}" alt="${esc(c.name)}" onerror="__fb(this)">`;
@@ -177,7 +177,7 @@ function cardHTML(c, n, extra = '') {
   return `<div class="card${c.ty === 'Site' ? ' site' : ''}" data-id="${c.id}" style="--cc:${CULT[c.cu]}" ${extra}>${imgTag(c)}${n > 1 ? `<span class="x">×${n}</span>` : ''}${c.e ? '<span class="er">CUBE ERRATA</span>' : ''}${c.tags ? `<span class="tg">${c.tags.join(' ')}</span>` : ''}</div>`;
 }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
-const statLine = c => [c.tw != null && c.ty !== 'Site' ? `${svgi('twilight')}${c.tw}` : '', c.str != null ? `${svgi('strength')}${c.str}` : '', c.vit != null ? `${svgi('vitality')}${c.vit}` : '', c.res != null ? `${svgi('resistance')}${c.res}` : '', c.site != null ? `${svgi('sitenum')}${c.site}` : ''].filter(Boolean).join(' ');
+const statLine = c => [c.tw != null && c.ty !== 'Site' ? twi(c.tw, 16) : '', c.str != null ? `${stati('strength')}${c.str}` : '', c.vit != null ? `${stati('vitality')}${c.vit}` : '', c.res != null ? `${stati('resistance')}${c.res}` : '', c.site != null ? `${stati('sitenum')}${c.site}` : ''].filter(Boolean).join(' ');
 
 /* ---------- header ---------- */
 function header() {
@@ -186,7 +186,7 @@ function header() {
   const tab = (p, ico, label) => `<a href="${href(cube, p, ['list','analysis'].includes(p) && ['list','analysis'].includes(S.page) ? S.f : null)}" class="${S.page === p ? 'on' : ''}">${svgi(ico)}<span>${label}</span></a>`;
   $('#hdr').innerHTML = `
     <a class="brand" href="#/"><svg class="mark" viewBox="0 0 24 24" fill="currentColor">${GLYPH.Ring}</svg><div><b>LotR TCG Cube</b><small>Wrachuy's Cubes</small></div></a>
-    ${S.page === 'home' || S.page === 'rules' ? '' : `<div class="cubesel">${keys.map(k => `<a href="${href(k, S.page === 'draft' && k === 'pool' ? 'list' : S.page)}" class="${k === cube ? 'on' : ''}">${cubeOf(k).name}</a>`).join('')}</div>`}
+    ${S.page === 'home' || S.page === 'rules' ? '' : `<div class="cubesel">${keys.map(k => `<a href="${href(k, S.page === 'draft' && k === 'pool' ? 'list' : S.page)}" class="${k === cube ? 'on' : ''}">${BLOCK_ICON[k] ? `<img class="bi" src="${GEMPI}cultures/${BLOCK_ICON[k]}.svg" alt="" onerror="this.remove()">` : ''}${cubeOf(k).name}</a>`).join('')}</div>`}
     <nav class="tabs">
       ${S.page === 'home' || S.page === 'rules' ? `<a href="#/fellowship/list">${svgi('grid')}<span>Cards</span></a>` : tab('list', 'grid', 'Cards') + tab('analysis', 'chart', 'Analysis') + (cube === 'pool' ? '' : tab('packs', 'pack', 'Packs') + tab('draft', 'draft', 'Draft'))}
       <a href="#/rules" class="${S.page === 'rules' ? 'on' : ''}">${svgi('scroll')}<span>Rules</span></a>
@@ -204,7 +204,7 @@ function home() {
     const feat = (FEATURE[q.key] || ents.filter(e => isChar(e.c)).slice(0, 3).map(e => e.c.id)).map(id => CARD[id]).filter(Boolean);
     return `<a class="cubetile" href="#/${q.key}/list">
       <div class="fan">${feat.map(c => cardHTML(c, 0, 'data-noopen')).join('')}</div>
-      <h3>${q.name}</h3>
+      <h3>${BLOCK_ICON[q.key] ? `<img class="bi" src="${GEMPI}cultures/${BLOCK_ICON[q.key]}.svg" alt="" onerror="this.remove()">` : ''}${q.name}</h3>
       <div class="meta"><span>${q.sets.length ? q.sets.map(s => ROMAN[s]).join(' · ') : 'Draft pool'}</span><span><b style="color:var(--ink)">${tot}</b> cards · ${ents.length} unique</span></div>
       <div class="cults">${cults.map(k => glyph(k, 22)).join('')}</div></a>`;
   }).join('');
@@ -309,7 +309,7 @@ function tableHTML(items) {
   return `<div class="wrapx"><table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}" class="${S.f.sort === k ? 'on' : ''}">${n}${S.f.sort === k ? (S.f.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead><tbody>${items.map(({c, n}) => `
     <tr data-id="${c.id}" data-peek="${c.id}"><td class="num">${c.n}</td><td class="nm">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${c.st ? `<small>${esc(c.st)}</small>` : ''}${c.e ? ' <span class="rar" style="color:#f0a08b;width:auto">✎</span>' : ''}</td>
     <td>${glyph(c.cu)}</td><td style="white-space:nowrap">${c.ty === 'The One Ring' ? 'Ring' : c.ty}${c.race ? `<span class="sub"> · ${c.race}</span>` : ''}</td>
-    <td class="st">${c.ty === 'Site' ? '' : c.tw ?? ''}</td><td class="st">${c.str ?? ''}</td><td class="st">${c.vit ?? ''}</td><td class="st">${c.res ?? (c.site != null ? `<span class="sub">${c.site}</span>` : '')}</td>
+    <td class="st">${c.ty === 'Site' || c.tw == null ? '' : twi(c.tw, 20)}</td><td class="st">${c.str ?? ''}</td><td class="st">${c.vit ?? ''}</td><td class="st">${c.res ?? (c.site != null ? `<span class="sub">${c.site}</span>` : '')}</td>
     <td><span class="rar ${rarCls(c.r)}">${c.r}</span></td><td class="st">${n > 1 ? n : ''}</td><td class="gt gtext">${gtext(c.g)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function spoilHTML({c, n}) {
@@ -339,7 +339,7 @@ function openCard(id, order) {
     <div class="mimg" style="${c.ty === 'Site' ? 'width:min(440px,50vw)' : ''}">${cardHTML(c, 0)}</div>
     <div class="info">
       <div class="ttl">${glyph(c.cu)}<div><h2>${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}</h2>${c.st ? `<div class="s">${esc(c.st)}</div>` : ''}</div></div>
-      <div class="stats">${stats.map(([k, ic, v, n]) => `<div class="stat ${k}">${svgi(ic)}<b>${v}</b><span>${n}</span></div>`).join('')}</div>
+      <div class="stats">${stats.map(([k, ic, v, n]) => `<div class="stat ${k}">${k === 'tw' ? twi(v, 22) : stati(ic)}<b>${v}</b><span>${n}</span></div>`).join('')}</div>
       <div class="gtext">${gtext(c.g) || '<span class="sub">No game text.</span>'}</div>
       ${c.e ? `<div class="errata"><span class="lbl">Cube errata</span><div class="gtext">${gtext(c.e)}</div></div>` : ''}
       <dl class="kv">

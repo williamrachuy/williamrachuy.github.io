@@ -54,5 +54,16 @@ window.CULT = {
   Site:'#a89f8c', Ring:'#e8c35a'
 };
 window.CULT_ORDER = ['Dwarven','Elven','Gandalf','Gondor','Rohan','Shire','Gollum','Dunland','Isengard','Moria','Raider','Sauron','Wraith','Site','Ring'];
+window.GEMPI = 'https://raw.githubusercontent.com/PlayersCouncil/gemp-lotr/8ccbd68a8d1c4f71d47bea57b3cd40bb6d797358/gemp-lotr/gemp-lotr-async/src/main/web/images/';
+window.CULT_ICON = {Dwarven:'dwarven', Elven:'elven_fixed', Gandalf:'gandalf-fixed', Gondor:'gondor', Rohan:'rohan', Shire:'shire', Gollum:'gollum',
+  Dunland:'dunland', Isengard:'isengard', Moria:'moria', Raider:'raider', Sauron:'sauron', Wraith:'ringwraith', Site:'site', Ring:'ring'};
+window.BLOCK_ICON = {fellowship:'ring', towers:'tower_block', king:'king_block', reflections:'site'};
 window.svgi = (name, cls='i') => `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${GLYPH[name]||''}</svg>`;
-window.glyph = (cult, size, flat) => `<span class="glyph${flat?' flat':''}" style="--cc:${CULT[cult]||'#888'}${size?`;width:${size}px;height:${size}px`:''}" title="${cult==='Ring'?'The One Ring':cult}">${svgi(cult)}</span>`;
+window.glyph = (cult, size, flat) => {
+  const ic = CULT_ICON[cult];
+  return `<span class="glyph${flat?' flat':''}${ic?' gi':''}" style="--cc:${CULT[cult]||'#888'}${size?`;width:${size}px;height:${size}px`:''}" title="${cult==='Ring'?'The One Ring':cult}">${ic?`<img src="${GEMPI}cultures/${ic}.svg" alt="" onerror="this.parentNode.classList.remove('gi');this.remove()">`:''}${svgi(cult)}</span>`;
+};
+/* stat icons from GEMP (fallback to glyph) */
+window.STATI = {strength:'o_icon_strength.png', vitality:'o_icon_vitality.png', resistance:'o_icon_resistance.png', sitenum:'o_icon_compass.png'};
+window.stati = (name) => STATI[name] ? `<span class="si"><img src="${GEMPI}${STATI[name]}" alt="" onerror="this.parentNode.classList.add('nofx');this.remove()">${svgi(name)}</span>` : svgi(name);
+window.twi = (n, px) => `<span class="twi" style="${px?`width:${px}px;height:${px}px`:''}"><img src="${GEMPI}cultures/twilight_${n>=0&&n<=9?n:'x'}.svg" alt="${n}" onerror="this.parentNode.textContent='${n}'"></span>`;
