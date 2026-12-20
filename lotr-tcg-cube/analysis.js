@@ -75,7 +75,7 @@ function scatter(pts, xk, yk) {
     const ang = k * 2.4, rr = k > 1 ? 3 + Math.sqrt(k) * 3 : 0;
     const cx = X(p.c[xk] + .5) + Math.cos(ang) * rr - pw / (x1 - x0) * .5 + pw / (x1 - x0) * .5, cy = Y(p.c[yk] + .5) + Math.sin(ang) * rr - ph / (y1 - y0) * .5 + ph / (y1 - y0) * .5;
     const c = p.c;
-    s += `<circle class="mk" cx="${(X(c[xk]) + Math.cos(ang) * rr).toFixed(1)}" cy="${(Y(c[yk]) + Math.sin(ang) * rr).toFixed(1)}" r="5" fill="${CULT[c.cu]}" stroke="#14120e" stroke-width="2" data-id="${c.id}" data-order="" style="cursor:pointer" ${tipAttr(`<b>${c.u ? '• ' : ''}${esc(c.name)}</b><div class="tr"><span>${c.cu} ${c.ty}</span></div><div class="tr"><span>Tw ${c.tw ?? '–'} · Str ${c.str ?? '–'} · Vit ${c.vit ?? '–'}${c.res != null ? ' · Res ' + c.res : ''}${c.site != null ? ' · Site ' + c.site : ''}</span></div><img src="${IMG(c)}">`)}/>`;
+    s += `<circle class="mk" cx="${(X(c[xk]) + Math.cos(ang) * rr).toFixed(1)}" cy="${(Y(c[yk]) + Math.sin(ang) * rr).toFixed(1)}" r="5" fill="${CULT[c.cu]}" stroke="#2e2e2e" stroke-width="2" data-id="${c.id}" data-order="" style="cursor:pointer" ${tipAttr(`<b>${c.u ? '• ' : ''}${esc(c.name)}</b><div class="tr"><span>${c.cu} ${c.ty}</span></div><div class="tr"><span>Tw ${c.tw ?? '–'} · Str ${c.str ?? '–'} · Vit ${c.vit ?? '–'}${c.res != null ? ' · Res ' + c.res : ''}${c.site != null ? ' · Site ' + c.site : ''}</span></div><img src="${IMG(c)}">`)}/>`;
   });
   return s + `<line class="ax" x1="${pl}" x2="${w - pr}" y1="${Y(y0)}" y2="${Y(y0)}"/></svg>`;
 }
@@ -125,11 +125,11 @@ function drawBody() {
     twKeys = tg; twCol = TGC;
     twBins = Array.from({length:twMax + 1}, (_, i) => { const v = {}; twL.filter(e => e.c.tw === i).forEach(e => { const g = TGROUP[e.c.ty]; v[g] = (v[g] || 0) + e.n; }); return {label:String(i), title:'Twilight ' + i, act:'tw:' + i, v}; });
   }
-  const twPanel = panel('s5', 'Twilight curve', legend(twKeys, twCol) + cols(twBins, twKeys, twCol), `<div class="seg" style="height:30px"><button data-twm="side" class="${TWMODE === 'side' ? 'on' : ''}">Side</button><button data-twm="type" class="${TWMODE === 'type' ? 'on' : ''}">Type</button></div>`);
+  const twPanel = panel('s5', 'Twilight curve', legend(twKeys, twCol) + cols(twBins, twKeys, twCol), `<div class="seg"><button data-twm="side" class="${TWMODE === 'side' ? 'on' : ''}">Side</button><button data-twm="type" class="${TWMODE === 'type' ? 'on' : ''}">Type</button></div>`);
 
   // scatter
   const chars = L.filter(e => AX.who.includes(e.c.ty) && e.c[AX.x] != null && e.c[AX.y] != null);
-  const axSel = (id, v) => `<select class="sel" data-ax="${id}" style="height:30px">${Object.entries(AXN).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  const axSel = (id, v) => `<select class="sel" data-ax="${id}">${Object.entries(AXN).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   const who = ['Companion','Ally','Minion'].map(t => `<button class="chip ${AX.who.includes(t) ? 'on' : ''}" data-who="${t}">${svgi(t)}${t}</button>`).join('');
   const scPanel = panel('s7', 'Characters', `<div class="bar" style="margin-bottom:6px">${who}</div>` + scatter(chars, AX.x, AX.y), `${axSel('x', AX.x)}<span class="sub">vs</span>${axSel('y', AX.y)}`);
 
@@ -137,7 +137,7 @@ function drawBody() {
   const types = TYPES.filter(t => t !== 'Site' && t !== 'The One Ring' && L.some(e => e.c.ty === t));
   const hm = {}; let hmMax = 1;
   L.forEach(e => { const k = e.c.cu + '|' + e.c.ty; hm[k] = (hm[k] || 0) + e.n; hmMax = Math.max(hmMax, hm[k]); });
-  const cell = (cu, t) => { const v = hm[cu + '|' + t] || 0; const a = v ? .12 + .88 * Math.sqrt(v / hmMax) : 0; return `<td style="background:${v ? `rgba(207,169,94,${a.toFixed(2)})` : '#ffffff05'};color:${a > .55 ? '#1b140a' : 'var(--ink2)'}" data-act="cu:${cu}|ty:${t}" ${tipAttr(`<b>${cu} · ${t}</b><div class="tr"><span>Cards</span><b>${v}</b></div>`)}>${v || ''}</td>`; };
+  const cell = (cu, t) => { const v = hm[cu + '|' + t] || 0; const a = v ? .12 + .88 * Math.sqrt(v / hmMax) : 0; return `<td style="background:${v ? `rgba(236,236,236,${a.toFixed(2)})` : 'rgb(255 255 255/.03)'};color:${a > .55 ? '#141414' : 'var(--ink2)'}" data-act="cu:${cu}|ty:${t}" ${tipAttr(`<b>${cu} · ${t}</b><div class="tr"><span>Cards</span><b>${v}</b></div>`)}>${v || ''}</td>`; };
   const hmPanel = panel('s5', 'Culture × Type', `<div class="wrapx"><table class="hm"><tr><th></th>${types.map(t => `<th title="${t}">${svgi(t)}</th>`).join('')}</tr>${cults.map(cu => `<tr><th class="r" data-act="cu:${cu}" style="cursor:pointer">${glyph(cu, 18)}</th>${types.map(t => cell(cu, t)).join('')}</tr>`).join('')}</table></div>`);
 
   // keywords, races, phases
@@ -146,9 +146,9 @@ function drawBody() {
   const races = cnt(c => [c.race]).slice(0, 14);
   const phases = cnt(c => c.ty === 'Event' ? (c.tm || []) : []);
   const one = (arr, act, col) => hbars(arr.map(([k, v]) => ({label:k, v:{Cards:v}, act:act(k)})), ['Cards'], {Cards:col}, {lw:110, bh:14, gap:6});
-  const kwPanel = panel('s4', 'Keywords', kws.length ? one(kws, k => 'q:kw:' + k.toLowerCase().replace(/ /g, ''), '#cfa95e') : '<div class="sub">—</div>');
-  const racePanel = panel('s4', 'Races', races.length ? one(races, k => 'q:race:' + k.toLowerCase(), '#9cc3b0') : '<div class="sub">—</div>');
-  const phPanel = panel('s4', 'Event phases', phases.length ? one(phases, k => 'q:phase:' + k.toLowerCase(), '#c79ae0') : '<div class="sub">—</div>');
+  const kwPanel = panel('s4', 'Keywords', kws.length ? one(kws, k => 'q:kw:' + k.toLowerCase().replace(/ /g, ''), '#bababa') : '<div class="sub">—</div>');
+  const racePanel = panel('s4', 'Races', races.length ? one(races, k => 'q:race:' + k.toLowerCase(), '#bababa') : '<div class="sub">—</div>');
+  const phPanel = panel('s4', 'Event phases', phases.length ? one(phases, k => 'q:phase:' + k.toLowerCase(), '#bababa') : '<div class="sub">—</div>');
 
   // sites
   const sites = L.filter(e => e.c.ty === 'Site');
@@ -168,7 +168,7 @@ function drawBody() {
   const cmpCubes = CUBE_KEYS;
   const share = {}; cmpCubes.forEach(k => { const e = entries(k); const t = sum(e, W); share[k] = {}; e.forEach(x => share[k][x.c.cu] = (share[k][x.c.cu] || 0) + x.n / t); });
   const cmpC = CULT_ORDER.filter(cu => cmpCubes.some(k => share[k][cu]));
-  const cmpPanel = panel('s12', 'Cube comparison · culture share', `<div class="wrapx"><table class="hm" style="width:100%"><tr><th></th>${cmpCubes.map(k => `<th style="text-align:left"><a href="#/${k}/analysis" style="color:${k === S.cube ? 'var(--gold2)' : 'var(--ink2)'}">${CUBES[k].name}</a></th>`).join('')}</tr>${cmpC.map(cu => `<tr><th class="r">${glyph(cu, 18)}</th>${cmpCubes.map(k => { const v = share[k][cu] || 0; return `<td style="text-align:left;cursor:default;width:auto;padding:0 6px" ${tipAttr(`<b>${CUBES[k].name} · ${cu}</b><div class="tr"><span>Share</span><b>${(v * 100).toFixed(1)}%</b></div>`)}><div style="display:flex;align-items:center;gap:6px"><div style="height:10px;border-radius:3px;background:${CULT[cu]};width:${(v * 400).toFixed(1)}px;opacity:${k === S.cube ? 1 : .55}"></div><span style="color:var(--ink3);font-weight:600">${v ? (v * 100).toFixed(1) + '%' : ''}</span></div></td>`; }).join('')}</tr>`).join('')}</table></div>`);
+  const cmpPanel = panel('s12', 'Cube comparison · culture share', `<div class="wrapx"><table class="hm" style="width:100%"><tr><th></th>${cmpCubes.map(k => `<th style="text-align:left"><a href="#/${k}/analysis" style="color:${k === S.cube ? 'var(--ink)' : 'var(--ink2)'}">${CUBES[k].name}</a></th>`).join('')}</tr>${cmpC.map(cu => `<tr><th class="r">${glyph(cu, 18)}</th>${cmpCubes.map(k => { const v = share[k][cu] || 0; return `<td style="text-align:left;cursor:default;width:auto;padding:0 6px" ${tipAttr(`<b>${CUBES[k].name} · ${cu}</b><div class="tr"><span>Share</span><b>${(v * 100).toFixed(1)}%</b></div>`)}><div style="display:flex;align-items:center;gap:6px"><div style="height:10px;border-radius:3px;background:${CULT[cu]};width:${(v * 400).toFixed(1)}px;opacity:${k === S.cube ? 1 : .55}"></div><span style="color:var(--ink3);font-weight:600">${v ? (v * 100).toFixed(1) + '%' : ''}</span></div></td>`; }).join('')}</tr>`).join('')}</table></div>`);
 
   $('#dash').innerHTML = `<div class="panel s12">${tiles}</div>${cultPanel}${twPanel}${scPanel}${hmPanel}${kwPanel}${racePanel}${phPanel}${sitePanel}${rarPanel}${S.cube === 'pool' ? '' : cmpPanel}`;
   // scatter click order

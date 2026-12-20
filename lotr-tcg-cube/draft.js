@@ -247,7 +247,7 @@ function poolHTML(seat) {
 function seatsHTML(turnSi) {
   return `<div class="seats">${DR.seats.map((s, i) => {
     const fp = topCults(s, 'FP').slice(0, 2), sh = topCults(s, 'S').slice(0, 2);
-    return `<div class="seat ${i === 0 ? 'me' : ''} ${turnSi === i ? 'turn' : ''}" data-seat="${i}" style="${UI.view === i ? 'border-color:var(--gold)' : ''}"><b>${s.name}</b> <span class="sub">${s.pool.length}</span><div class="cl">${[...fp, ...sh].map(k => glyph(k)).join('')}</div></div>`;
+    return `<div class="seat ${i === 0 ? 'me' : ''} ${turnSi === i ? 'turn' : ''}" data-seat="${i}" style="${UI.view === i ? 'box-shadow:var(--sel-ring)' : ''}"><b>${s.name}</b> <span class="sub">${s.pool.length}</span><div class="cl">${[...fp, ...sh].map(k => glyph(k)).join('')}</div></div>`;
   }).join('')}</div>`;
 }
 function drawDraft() {

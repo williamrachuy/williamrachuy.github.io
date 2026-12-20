@@ -140,7 +140,7 @@ function sortList(list, key, dir) {
 }
 const GROUPS = {
   cu:  {name:'Culture', key:c => c.cu, order:k => cultIdx(k), label:k => `${glyph(k)}<h3>${k === 'Ring' ? 'The One Ring' : k}</h3>`},
-  ty:  {name:'Type', key:c => c.ty, order:k => TYPES.indexOf(k), label:k => `<span class="glyph" style="--cc:#cfa95e">${svgi(k)}</span><h3>${k}</h3>`},
+  ty:  {name:'Type', key:c => c.ty, order:k => TYPES.indexOf(k), label:k => `<span class="glyph" style="--cc:#bababa">${svgi(k)}</span><h3>${k}</h3>`},
   sk:  {name:'Side', key:c => c.sk, order:k => SIDES.findIndex(s => s[0] === k), label:k => `<h3>${SIDES.find(s => s[0] === k)[1]}</h3>`},
   tw:  {name:'Twilight', key:c => c.ty === 'Site' ? 'Site' : (c.tw ?? '–'), order:k => k === 'Site' ? 99 : +k, label:k => k === 'Site' ? '<h3>Sites</h3>' : `${twi(+k, 24)}<h3>Twilight ${k}</h3>`},
   set: {name:'Set', key:c => c.set, order:k => +k, label:k => `<h3>${ROMAN[k]} · ${SETN[k]}</h3>`},
@@ -174,7 +174,8 @@ function fallback(c) {
 window.__fb = el => { const h = el.closest('[data-id]'); if (!h) return; const c = CARD[h.dataset.id]; el.outerHTML = fallback(c); };
 const imgTag = c => `<img loading="lazy" decoding="async" src="${IMG(c)}" alt="${esc(c.name)}" onerror="__fb(this)">`;
 function cardHTML(c, n, extra = '') {
-  return `<div class="card${c.ty === 'Site' ? ' site' : ''}" data-id="${c.id}" style="--cc:${CULT[c.cu]}" ${extra}>${imgTag(c)}${n > 1 ? `<span class="x">×${n}</span>` : ''}${c.e ? '<span class="er">CUBE ERRATA</span>' : ''}${c.tags ? `<span class="tg">${c.tags.join(' ')}</span>` : ''}</div>`;
+  const cap = [n > 1 ? `<b class="ct-qty">×${n}</b>` : '', c.e ? '<span class="ct-er">Cube errata</span>' : '', c.tags ? `<span>${c.tags.join(' ')}</span>` : ''].filter(Boolean).join('');
+  return `<div class="card${c.ty === 'Site' ? ' site' : ''}" data-id="${c.id}" style="--cc:${CULT[c.cu]}" ${extra}><div class="cf">${imgTag(c)}</div>${cap ? `<div class="ct-cap">${cap}</div>` : ''}</div>`;
 }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
 const statLine = c => [c.tw != null && c.ty !== 'Site' ? twi(c.tw, 16) : '', c.str != null ? `${stati('strength')}${c.str}` : '', c.vit != null ? `${stati('vitality')}${c.vit}` : '', c.res != null ? `${stati('resistance')}${c.res}` : '', c.site != null ? `${stati('sitenum')}${c.site}` : ''].filter(Boolean).join(' ');
@@ -229,9 +230,9 @@ function filterBar(all, opts = {}) {
     <div class="fgroup">${types.map(t => `<button class="chip ${f.ty.includes(t) ? 'on' : ''}" data-tog="ty" data-v="${t}" title="${t}">${svgi(t)}${t === 'The One Ring' ? 'Ring' : t}<span class="n">${cnt('ty', t)}</span></button>`).join('')}</div>
     <span class="sep"></span>
     <div class="fgroup">${RAR.filter(r => all.some(e => e.c.r === r)).map(r => `<button class="chip ${f.r.includes(r) ? 'on' : ''}" data-tog="r" data-v="${r}" title="${RARN[r]}"><span class="rar ${rarCls(r)}">${r}</span></button>`).join('')}</div>
-    ${sets.length > 1 ? `<span class="sep"></span><div class="fgroup">${sets.map(s => `<button class="chip ${f.set.includes(String(s)) ? 'on' : ''}" data-tog="set" data-v="${s}" title="${SETN[s]}" style="font-family:var(--serif)">${ROMAN[s]}</button>`).join('')}</div>` : ''}
+    ${sets.length > 1 ? `<span class="sep"></span><div class="fgroup">${sets.map(s => `<button class="chip ${f.set.includes(String(s)) ? 'on' : ''}" data-tog="set" data-v="${s}" title="${SETN[s]}">${ROMAN[s]}</button>`).join('')}</div>` : ''}
     <span class="sep"></span>
-    <div class="rng" title="Twilight cost">${svgi('twilight')}<select class="sel" data-tw="0" style="height:28px">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && tw[0] === v ? 'selected' : ''}>${v === '' ? 'min' : v}</option>`).join('')}</select>–<select class="sel" data-tw="1" style="height:28px">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && (tw[1] ?? tw[0]) === v ? 'selected' : ''}>${v === '' ? 'max' : v}</option>`).join('')}</select></div>
+    <div class="rng" title="Twilight cost">${svgi('twilight')}<select class="sel" data-tw="0">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && tw[0] === v ? 'selected' : ''}>${v === '' ? 'min' : v}</option>`).join('')}</select>–<select class="sel" data-tw="1">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && (tw[1] ?? tw[0]) === v ? 'selected' : ''}>${v === '' ? 'max' : v}</option>`).join('')}</select></div>
     ${active ? `<button class="btn sm" data-act="reset" style="margin-left:auto">${svgi('reset')}Clear</button>` : ''}
   </div>`;
 }
@@ -296,7 +297,7 @@ function drawList(all) {
     g.items.forEach(e => CUR_ORDER.push(e.c.id));
     const n = g.items.reduce((s, e) => s + e.n, 0);
     const gid = S.f.group + ':' + g.k;
-    const head = G.label ? `<div class="ghead" data-g="${esc(gid)}" style="--cc:${S.f.group === 'cu' ? CULT[g.k] : 'var(--gold)'}">${G.label(g.k)}<span class="n">${n}</span><span class="bar2"><i style="width:${(n / maxG * 100).toFixed(1)}%"></i></span></div>` : '';
+    const head = G.label ? `<div class="ghead" data-g="${esc(gid)}" style="--cc:${S.f.group === 'cu' ? CULT[g.k] : 'var(--ink-3)'}">${G.label(g.k)}<span class="n">${n}</span><span class="bar2"><i style="width:${(n / maxG * 100).toFixed(1)}%"></i></span></div>` : '';
     let body;
     if (S.f.view === 'table') body = tableHTML(g.items);
     else if (S.f.view === 'text') body = `<div class="spoil">${g.items.map(spoilHTML).join('')}</div>`;
@@ -307,7 +308,7 @@ function drawList(all) {
 function tableHTML(items) {
   const cols = [['num','#'],['name','Name'],['cu',''],['ty','Type'],['tw','Tw'],['str','Str'],['vit','Vit'],['res','Res/Site'],['r','R'],['n','×'],['','Game text']];
   return `<div class="wrapx"><table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}" class="${S.f.sort === k ? 'on' : ''}">${n}${S.f.sort === k ? (S.f.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead><tbody>${items.map(({c, n}) => `
-    <tr data-id="${c.id}" data-peek="${c.id}"><td class="num">${c.n}</td><td class="nm">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${c.st ? `<small>${esc(c.st)}</small>` : ''}${c.e ? ' <span class="rar" style="color:#f0a08b;width:auto">✎</span>' : ''}</td>
+    <tr data-id="${c.id}" data-peek="${c.id}"><td class="num">${c.n}</td><td class="nm">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${c.st ? `<small>${esc(c.st)}</small>` : ''}${c.e ? ' <span class="rar" style="width:auto" title="Cube errata">✎</span>' : ''}</td>
     <td>${glyph(c.cu)}</td><td style="white-space:nowrap">${c.ty === 'The One Ring' ? 'Ring' : c.ty}${c.race ? `<span class="sub"> · ${c.race}</span>` : ''}</td>
     <td class="st">${c.ty === 'Site' || c.tw == null ? '' : twi(c.tw, 20)}</td><td class="st">${c.str ?? ''}</td><td class="st">${c.vit ?? ''}</td><td class="st">${c.res ?? (c.site != null ? `<span class="sub">${c.site}</span>` : '')}</td>
     <td><span class="rar ${rarCls(c.r)}">${c.r}</span></td><td class="st">${n > 1 ? n : ''}</td><td class="gt gtext">${gtext(c.g)}</td></tr>`).join('')}</tbody></table></div>`;
