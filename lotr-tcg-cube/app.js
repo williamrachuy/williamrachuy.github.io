@@ -20,15 +20,18 @@ D.cards.forEach(c => {
 });
 const CUBES = {}; D.cubes.forEach(q => CUBES[q.key] = q);
 const CUBE_KEYS = D.cubes.map(q => q.key);
-const SETN = {1:'The Fellowship of the Ring',2:'Mines of Moria',3:'Realms of the Elf-lords',4:'The Two Towers',5:"Battle of Helm's Deep",6:'Ents of Fangorn',7:'The Return of the King',8:'Siege of Gondor',9:'Reflections',10:'Mount Doom'};
-const ROMAN = ['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const SETN = {0:'Made for this cube',1:'The Fellowship of the Ring',2:'Mines of Moria',3:'Realms of the Elf-lords',4:'The Two Towers',5:"Battle of Helm's Deep",6:'Ents of Fangorn',7:'The Return of the King',8:'Siege of Gondor',9:'Reflections',10:'Mount Doom'};
+const ROMAN = ['Own','I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const TYPES = ['Companion','Ally','Minion','Possession','Artifact','Condition','Event','Site','The One Ring'];
 const RAR = ['C','U','R','R+','P'];
 const RARN = {C:'Common',U:'Uncommon',R:'Rare','R+':'Rare+',P:'Promo'};
 const SIDES = [['FP','Free Peoples'],['S','Shadow'],['Site','Sites'],['Ring','The One Ring']];
 const COUNTS_IN = {}; // id -> {cubeKey:count}
 D.cubes.forEach(q => q.list.forEach(([id, n]) => (COUNTS_IN[id] = COUNTS_IN[id] || {})[q.key] = n));
-const IMG = c => 'https://cdn.lotrtcgpc.net/cards/' + c.img;
+const IMG = c => c.img ? 'https://cdn.lotrtcgpc.net/cards/' + c.img : 'data:,'; // no picture: the card is written out (__fb)
+/* Who may bear the Ring: they lead every list, whatever it is grouped by. */
+const BEARERS = ['Alternate Ring-bearers', 'Frodo'];
+const bearer = c => c.t === 'Frodo' && c.rb ? BEARERS[1] : c.rb ? BEARERS[0] : null;
 const WIKI = c => `https://lotrtcgwiki.com/wiki/lotr${String(c.set).padStart(2,'0')}${String(c.num).padStart(3,'0')}`;
 const cultIdx = c => { const i = CULT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
 const isChar = c => c.ty === 'Companion' || c.ty === 'Ally' || c.ty === 'Minion';
@@ -39,7 +42,8 @@ function poolCube() {
   return null;
 }
 function cubeOf(key) { return key === 'pool' ? poolCube() : CUBES[key]; }
-function entries(key) { const q = cubeOf(key); return q ? q.list.map(([id, n]) => ({c: CARD[id], n})) : []; }
+/* A cube lists every card once; its extra copies are only for the draft simulator. A drafted pool may hold several of one. */
+function entries(key) { const q = cubeOf(key); return q ? q.list.map(([id, n]) => ({c: CARD[id], n: key === 'pool' ? n : 1})) : []; }
 
 /* ---------- state ---------- */
 const DEF = {q:'', cu:[], sk:[], ty:[], r:[], set:[], tw:'', view:'grid', sort:'num', dir:1, group:'cu', size:150};
@@ -89,6 +93,7 @@ function parseQ(q) {
 }
 function testTok(c, t) {
   const v = norm(t.v), k = t.k;
+  if (!k && c.rb && (/^ring-?bearers?$/.test(v) || (v === 'alternate' && bearer(c) === BEARERS[0]))) return true;
   if (!k) return c.nameN.includes(v) || c.plain.includes(v) || norm(c.race).includes(v);
   if (NUMK[k]) { const x = c[NUMK[k]]; if (x == null) return false; return OPS[t.op](+x, +t.v); }
   switch (k) {
@@ -151,8 +156,8 @@ const GROUPS = {
 function groupList(list, g) {
   const G = GROUPS[g]; if (!G || !G.key) return [{k:'all', items:list}];
   const m = new Map();
-  list.forEach(e => { const k = G.key(e.c); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
-  return [...m.entries()].map(([k, items]) => ({k, items})).sort((a, b) => { const x = G.order(a.k), y = G.order(b.k); return x < y ? -1 : x > y ? 1 : 0; });
+  list.forEach(e => { const k = bearer(e.c) || G.key(e.c); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
+  return [...m.entries()].map(([k, items]) => ({k, items})).sort((a, b) => { const p = BEARERS.indexOf(a.k), q = BEARERS.indexOf(b.k); if (p >= 0 || q >= 0) return p < 0 ? 1 : q < 0 ? -1 : p - q; const x = G.order(a.k), y = G.order(b.k); return x < y ? -1 : x > y ? 1 : 0; });
 }
 
 /* ---------- rendering helpers ---------- */
@@ -199,14 +204,14 @@ const FEATURE = {fellowship:['1_89','1_290','1_72'], towers:['4_73','4_89','4_15
 function home() {
   const pool = poolCube();
   const tiles = [...D.cubes, ...(pool ? [pool] : [])].map(q => {
-    const ents = q.list.map(([id, n]) => ({c:CARD[id], n}));
+    const ents = entries(q.key);
     const tot = ents.reduce((s, e) => s + e.n, 0);
     const cults = CULT_ORDER.filter(k => k !== 'Site' && k !== 'Ring' && ents.some(e => e.c.cu === k));
     const feat = (FEATURE[q.key] || ents.filter(e => isChar(e.c)).slice(0, 3).map(e => e.c.id)).map(id => CARD[id]).filter(Boolean);
     return `<a class="cubetile" href="#/${q.key}/list">
       <div class="fan">${feat.map(c => cardHTML(c, 0, 'data-noopen')).join('')}</div>
       <h3>${BLOCK_ICON[q.key] ? `<img class="bi" src="${GEMPI}cultures/${BLOCK_ICON[q.key]}.svg" alt="" onerror="this.remove()">` : ''}${q.name}</h3>
-      <div class="meta"><span>${q.sets.length ? q.sets.map(s => ROMAN[s]).join(' · ') : 'Draft pool'}</span><span><b style="color:var(--ink)">${tot}</b> cards · ${ents.length} unique</span></div>
+      <div class="meta"><span>${q.sets.length ? q.sets.map(s => ROMAN[s]).join(' · ') : 'Draft pool'}</span><span><b style="color:var(--ink)">${tot}</b> cards${tot > ents.length ? ` · ${ents.length} unique` : ''}</span></div>
       <div class="cults">${cults.map(k => glyph(k, 22)).join('')}</div></a>`;
   }).join('');
   $('#main').innerHTML = `<div class="hero"><h1>The Lord of the Rings TCG Cube</h1><svg class="rule" viewBox="0 0 220 12" fill="currentColor">${GLYPH.ornament}</svg></div><div class="cubes">${tiles}</div>`;
@@ -257,9 +262,9 @@ function listPage() {
   const all = entries(S.cube);
   $('#main').innerHTML = `
     <div class="toolbar"><div class="bar">
-      <div class="search">${svgi('search')}<input id="q" placeholder="Search cards…  e.g.  c:gondor t:companion str>=7" value="${esc(S.f.q)}" autocomplete="off" spellcheck="false"><button class="qhelp" data-tip="${esc(QHELP)}">${svgi('help')}</button></div>
+      <div class="search">${svgi('search')}<input id="q" placeholder="Search cards…  e.g.  c:gondor t:companion str>=7" value="${esc(S.f.q)}" autocomplete="off" spellcheck="false"><button class="qclear" id="qx" aria-label="Clear the search" title="Clear">×</button><button class="qhelp" data-tip="${esc(QHELP)}">${svgi('help')}</button></div>
       <div class="seg" id="views">${[['grid','grid','Visual'],['table','list','Table'],['text','text','Text']].map(([v, i, n]) => `<button data-view="${v}" class="${S.f.view === v ? 'on' : ''}" title="${n}">${svgi(i)}<span>${n}</span></button>`).join('')}</div>
-      <select class="sel" id="sort" title="Sort">${[['num','Number'],['name','Name'],['tw','Twilight'],['str','Strength'],['vit','Vitality'],['res','Resistance'],['site','Site #'],['cu','Culture'],['ty','Type'],['r','Rarity'],['n','Copies']].map(([k, n]) => `<option value="${k}" ${S.f.sort === k ? 'selected' : ''}>Sort: ${n}</option>`).join('')}</select>
+      <select class="sel" id="sort" title="Sort">${[['num','Number'],['name','Name'],['tw','Twilight'],['str','Strength'],['vit','Vitality'],['res','Resistance'],['site','Site #'],['cu','Culture'],['ty','Type'],['r','Rarity'],...(S.cube === 'pool' ? [['n','Copies']] : [])].map(([k, n]) => `<option value="${k}" ${S.f.sort === k ? 'selected' : ''}>Sort: ${n}</option>`).join('')}</select>
       <button class="btn" id="dir" title="Direction" style="width:38px;padding:0;justify-content:center">${S.f.dir > 0 ? '↑' : '↓'}</button>
       <select class="sel" id="group" title="Group">${Object.entries(GROUPS).map(([k, g]) => `<option value="${k}" ${S.f.group === k ? 'selected' : ''}>Group: ${g.name}</option>`).join('')}</select>
       <div class="rng ${S.f.view === 'grid' ? '' : 'hide'}" id="szw" title="Card size">${svgi('grid')}<input type="range" id="size" min="90" max="300" step="10" value="${S.f.size}"></div>
@@ -271,6 +276,7 @@ function listPage() {
   const rer = full => { if (full) $('#q').value = S.f.q; drawList(all); };
   bindFilters($('#fbar'), rer);
   let tmr; $('#q').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { S.f.q = e.target.value; syncHash(); drawList(all); }, 120); });
+  $('#qx').onclick = () => { clearTimeout(tmr); S.f.q = $('#q').value = ''; $('#q').focus(); syncHash(); drawList(all); };
   $('#views').onclick = e => { const b = e.target.closest('[data-view]'); if (!b) return; S.f.view = b.dataset.view; try { localStorage.setItem('lotrcube.view', S.f.view); } catch (x) {} $$('#views button').forEach(x => x.classList.toggle('on', x === b)); $('#szw').classList.toggle('hide', S.f.view !== 'grid'); syncHash(); drawList(all); };
   $('#sort').onchange = e => { S.f.sort = e.target.value; S.f.dir = 1; $('#dir').textContent = '↑'; syncHash(); drawList(all); };
   $('#dir').onclick = e => { S.f.dir *= -1; e.currentTarget.textContent = S.f.dir > 0 ? '↑' : '↓'; syncHash(); drawList(all); };
@@ -297,7 +303,7 @@ function drawList(all) {
     g.items.forEach(e => CUR_ORDER.push(e.c.id));
     const n = g.items.reduce((s, e) => s + e.n, 0);
     const gid = S.f.group + ':' + g.k;
-    const head = G.label ? `<div class="ghead" data-g="${esc(gid)}" style="--cc:${S.f.group === 'cu' ? CULT[g.k] : 'var(--ink-3)'}">${G.label(g.k)}<span class="n">${n}</span><span class="bar2"><i style="width:${(n / maxG * 100).toFixed(1)}%"></i></span></div>` : '';
+    const head = G.label ? `<div class="ghead" data-g="${esc(gid)}" style="--cc:${S.f.group === 'cu' && CULT[g.k] || 'var(--ink-3)'}">${BEARERS.includes(g.k) ? `<h3>${g.k}</h3>` : G.label(g.k)}<span class="n">${n}</span><span class="bar2"><i style="width:${(n / maxG * 100).toFixed(1)}%"></i></span></div>` : '';
     let body;
     if (S.f.view === 'table') body = tableHTML(g.items);
     else if (S.f.view === 'text') body = `<div class="spoil">${g.items.map(spoilHTML).join('')}</div>`;
@@ -306,12 +312,13 @@ function drawList(all) {
   }).join('');
 }
 function tableHTML(items) {
-  const cols = [['num','#'],['name','Name'],['cu',''],['ty','Type'],['tw','Tw'],['str','Str'],['vit','Vit'],['res','Res/Site'],['r','R'],['n','×'],['','Game text']];
+  const many = items.some(e => e.n > 1);
+  const cols = [['num','#'],['name','Name'],['cu',''],['ty','Type'],['tw','Tw'],['str','Str'],['vit','Vit'],['res','Res/Site'],['r','R'],...(many ? [['n','×']] : []),['','Game text']];
   return `<div class="wrapx"><table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}" class="${S.f.sort === k ? 'on' : ''}">${n}${S.f.sort === k ? (S.f.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead><tbody>${items.map(({c, n}) => `
     <tr data-id="${c.id}" data-peek="${c.id}"><td class="num">${c.n}</td><td class="nm">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${c.st ? `<small>${esc(c.st)}</small>` : ''}${c.e ? ' <span class="rar" style="width:auto" title="Cube errata">✎</span>' : ''}</td>
     <td>${glyph(c.cu)}</td><td style="white-space:nowrap">${c.ty === 'The One Ring' ? 'Ring' : c.ty}${c.race ? `<span class="sub"> · ${c.race}</span>` : ''}</td>
     <td class="st">${c.ty === 'Site' || c.tw == null ? '' : twi(c.tw, 20)}</td><td class="st">${c.str ?? ''}</td><td class="st">${c.vit ?? ''}</td><td class="st">${c.res ?? (c.site != null ? `<span class="sub">${c.site}</span>` : '')}</td>
-    <td><span class="rar ${rarCls(c.r)}">${c.r}</span></td><td class="st">${n > 1 ? n : ''}</td><td class="gt gtext">${gtext(c.g)}</td></tr>`).join('')}</tbody></table></div>`;
+    <td><span class="rar ${rarCls(c.r)}">${c.r}</span></td>${many ? `<td class="st">${n > 1 ? n : ''}</td>` : ''}<td class="gt gtext">${gtext(c.g)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function spoilHTML({c, n}) {
   return `<div class="sp" data-id="${c.id}" data-peek="${c.id}" style="--cc:${CULT[c.cu]}"><img src="${IMG(c)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'"><div class="b">
@@ -350,8 +357,8 @@ function openCard(id, order) {
         ${c.sig ? `<dt>Signet</dt><dd>${c.sig}</dd>` : ''}
         ${c.home ? `<dt>Home</dt><dd>Site ${c.home}</dd>` : ''}
         ${c.blk ? `<dt>Block</dt><dd>${c.blk}${c.dir ? ' · ' + c.dir : ''}</dd>` : ''}
-        <dt>In cubes</dt><dd class="pills">${Object.entries(inC).map(([k, n]) => `<a class="pill" href="#/${k}/list">${CUBES[k].name}${n > 1 ? ' ×' + n : ''}</a>`).join('')}</dd>
-        <dt>Links</dt><dd class="pills"><a class="pill" href="${WIKI(c)}" target="_blank" rel="noopener">${svgi('link')} Wiki</a><a class="pill" href="${IMG(c)}" target="_blank" rel="noopener">${svgi('eye')} Image</a></dd>
+        <dt>In cubes</dt><dd class="pills">${Object.keys(inC).map(k => `<a class="pill" href="#/${k}/list">${CUBES[k].name}</a>`).join('')}</dd>
+        ${c.img ? `<dt>Links</dt><dd class="pills"><a class="pill" href="${WIKI(c)}" target="_blank" rel="noopener">${svgi('link')} Wiki</a><a class="pill" href="${IMG(c)}" target="_blank" rel="noopener">${svgi('eye')} Image</a></dd>` : ''}
       </dl>
     </div></div>
     ${i > 0 ? '<button class="mnav" data-nav="-1" style="left:10px">‹</button>' : ''}${i >= 0 && i < order.length - 1 ? '<button class="mnav" data-nav="1" style="right:10px">›</button>' : ''}`;
