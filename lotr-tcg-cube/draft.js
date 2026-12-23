@@ -266,7 +266,7 @@ function drawDraft() {
   if (p.kind === 'open') {
     turnSi = p.order[p.turn];
     status = `Pick ${p.turn + 1} of ${p.order.length}`;
-    body = `<div class="packgrid" style="--cw:150px" data-order="${p.pool.join(',')}">${[...new Set(p.pool)].map(id => `<div class="pk ${UI.sel === id ? 'picked' : ''}" data-pick="${id}">${cardHTML(CARD[id], p.pool.filter(x => x === id).length, 'data-noopen')}</div>`).join('')}</div>`;
+    body = `<div class="packgrid" style="--cw:150px" data-order="${p.pool.join(',')}">${[...new Set(p.pool)].map(id => `<div class="pk ${UI.sel === id ? 'picked' : ''}" data-pick="${id}">${cardHTML(CARD[id], 0, 'data-noopen')}</div>`).join('')}</div>`;
   } else if (p.kind === 'booster') {
     status = `Pack ${p.round + 1}/${p.packs.length} · Pick ${p.picked + 1}/${p.limit} · ${p.dir > 0 ? 'pass left →' : '← pass right'}`;
     prog += (p.round + p.picked / p.limit) / p.packs.length / total;

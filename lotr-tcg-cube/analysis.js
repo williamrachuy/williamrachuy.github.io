@@ -1,7 +1,7 @@
 /* Analysis dashboard */
 (() => {
 'use strict';
-const {CARD, CUBES, CUBE_KEYS, S, $, $$, esc, IMG, TYPES, RAR, RARN, cubeOf, entries, applyF, glyph, svgi, openCard, isChar, href, syncHash, filterBar, bindFilters, cultIdx} = window.LC;
+const {CARD, CUBES, CUBE_KEYS, S, $, $$, esc, IMG, TYPES, RAR, RARN, cubeOf, entries, applyF, part, counted, glyph, svgi, openCard, isChar, href, syncHash, filterBar, bindFilters, cultIdx} = window.LC;
 const tipAttr = h => `data-tip="${esc(h)}"`;
 const sum = (a, f) => a.reduce((s, e) => s + f(e), 0);
 const W = (e) => e.n; // weight = copies
@@ -85,13 +85,15 @@ function panel(cls, title, body, extra = '') { return `<div class="panel ${cls}"
 
 function draw() {
   const all = entries(S.cube);
-  $('#fbar').innerHTML = filterBar(all) + `<div class="bar" style="margin-top:8px"><div class="search" style="max-width:520px">${svgi('search')}<input id="aq" placeholder="Refine…  c:sauron  t:minion  tw<=3" value="${esc(S.f.q)}" autocomplete="off"></div><a class="btn" href="${href(S.cube, 'list', S.f)}">${svgi('grid')}View these cards</a></div>`;
+  $('#fbar').innerHTML = filterBar(all) + `<div class="bar" style="margin-top:8px"><div class="search" style="max-width:520px">${svgi('search')}<input id="aq" placeholder="Refine…  c:sauron  t:minion  tw<=3" value="${esc(S.f.q)}" autocomplete="off"><button class="qclear" id="aqx" aria-label="Clear the search" title="Clear">×</button></div><a class="btn" href="${href(S.cube, 'list', S.f)}">${svgi('grid')}View these cards</a></div>`;
   const aq = $('#aq'); let tm; aq.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.f.q = aq.value; syncHash(); drawBody(); }, 200); };
+  $('#aqx').onclick = () => { clearTimeout(tm); S.f.q = ''; syncHash(); draw(); $('#aq').focus(); };
   drawBody();
 }
 function drawBody() {
   const all = entries(S.cube);
-  const L = applyF(all, S.f);
+  // the figures are about the card pool; Rings, Ring-bearers and sites are not part of it (the sites have a tile, a chart and a row of their own)
+  const F = applyF(all, S.f), L = counted(F, S.cube), sites = F.filter(e => e.c.ty === 'Site');
   const tot = sum(L, W), uniq = L.length;
   const by = (pred) => L.filter(e => pred(e.c));
   const fp = by(c => c.sk === 'FP'), sh = by(c => c.sk === 'S');
@@ -99,12 +101,12 @@ function drawBody() {
   const tile = (v, l, sub) => `<div class="tile"><b>${v}</b><span>${l}</span>${sub ? `<div class="sub2">${sub}</div>` : ''}</div>`;
   const comps = by(c => c.ty === 'Companion'), mins = by(c => c.ty === 'Minion');
   const tiles = `<div class="tiles">
-    ${tile(tot, 'Cards', `${uniq} unique`)}
+    ${tile(tot, 'Cards', tot > uniq ? `${uniq} unique` : L.some(e => part(e.c) !== 2) ? '' : 'card pool')}
     ${tile(sum(fp, W), 'Free Peoples', `avg cost ${avg(fp, 'tw')}`)}
     ${tile(sum(sh, W), 'Shadow', `avg cost ${avg(sh, 'tw')}`)}
     ${tile(sum(comps, W), 'Companions', `avg str ${avg(comps, 'str')} · vit ${avg(comps, 'vit')}`)}
     ${tile(sum(mins, W), 'Minions', `avg str ${avg(mins, 'str')} · vit ${avg(mins, 'vit')}`)}
-    ${tile(sum(by(c => c.ty === 'Site'), W), 'Sites', '')}
+    ${tile(sum(sites, W), 'Sites', '')}
     ${tile(sum(by(c => c.u), W), 'Unique', `${Math.round(sum(by(c => c.u), W) / Math.max(1, tot) * 100)}%`)}
   </div>`;
 
@@ -151,22 +153,21 @@ function drawBody() {
   const phPanel = panel('s4', 'Event phases', phases.length ? one(phases, k => 'q:phase:' + k.toLowerCase(), '#bababa') : '<div class="sub">—</div>');
 
   // sites
-  const sites = L.filter(e => e.c.ty === 'Site');
   const blks = [...new Set(sites.map(e => e.c.blk))].filter(Boolean);
   const BC = {Fellowship:'#d9b46a', Towers:'#7fb0e0', King:'#e0735a'};
   const sBins = Array.from({length:9}, (_, i) => { const v = {}; sites.filter(e => e.c.site === i + 1).forEach(e => v[e.c.blk] = (v[e.c.blk] || 0) + e.n); return {label:String(i + 1), title:'Site ' + (i + 1), act:'q:t:site site:' + (i + 1), v}; });
   const sitePanel = sites.length ? panel('s6', 'Site path', (blks.length > 1 ? legend(blks, BC) : '') + cols(sBins, blks, BC, {h:180})) : '';
 
   // rarity by side
-  const rk = RAR.filter(r => L.some(e => e.c.r === r));
+  const rk = RAR.filter(r => [...L, ...sites].some(e => e.c.r === r));
   const RC = {C:'#bdb7a8', U:'#9fc3d8', R:'#e2c271', 'R+':'#f09a5e', P:'#c8a2e8'};
-  const rRows = [['Free Peoples', 'FP'], ['Shadow', 'S'], ['Sites', 'Site']].map(([n, k]) => { const v = {}; L.filter(e => e.c.sk === k).forEach(e => v[RARN[e.c.r]] = (v[RARN[e.c.r]] || 0) + e.n); return {label:n, v, act:'sk:' + k}; }).filter(r => Object.keys(r.v).length);
+  const rRows = [['Free Peoples', 'FP'], ['Shadow', 'S'], ['Sites', 'Site']].map(([n, k]) => { const v = {}; (k === 'Site' ? sites : L).filter(e => e.c.sk === k).forEach(e => v[RARN[e.c.r]] = (v[RARN[e.c.r]] || 0) + e.n); return {label:n, v, act:'sk:' + k}; }).filter(r => Object.keys(r.v).length);
   const rNames = rk.map(r => RARN[r]); const rCol = {}; rk.forEach(r => rCol[RARN[r]] = RC[r]);
   const rarPanel = panel(sites.length ? 's6' : 's12', 'Rarity', legend(rNames, rCol) + `<div style="margin-top:8px">${hbars(rRows, rNames, rCol, {lw:100, bh:22})}</div>`);
 
   // cube comparison (ignores filters except query; shows culture share per cube)
   const cmpCubes = CUBE_KEYS;
-  const share = {}; cmpCubes.forEach(k => { const e = entries(k); const t = sum(e, W); share[k] = {}; e.forEach(x => share[k][x.c.cu] = (share[k][x.c.cu] || 0) + x.n / t); });
+  const share = {}; cmpCubes.forEach(k => { const e = counted(entries(k), k); const t = sum(e, W); share[k] = {}; e.forEach(x => share[k][x.c.cu] = (share[k][x.c.cu] || 0) + x.n / t); });
   const cmpC = CULT_ORDER.filter(cu => cmpCubes.some(k => share[k][cu]));
   const cmpPanel = panel('s12', 'Cube comparison · culture share', `<div class="wrapx"><table class="hm" style="width:100%"><tr><th></th>${cmpCubes.map(k => `<th style="text-align:left"><a href="#/${k}/analysis" style="color:${k === S.cube ? 'var(--ink)' : 'var(--ink2)'}">${CUBES[k].name}</a></th>`).join('')}</tr>${cmpC.map(cu => `<tr><th class="r">${glyph(cu, 18)}</th>${cmpCubes.map(k => { const v = share[k][cu] || 0; return `<td style="text-align:left;cursor:default;width:auto;padding:0 6px" ${tipAttr(`<b>${CUBES[k].name} · ${cu}</b><div class="tr"><span>Share</span><b>${(v * 100).toFixed(1)}%</b></div>`)}><div style="display:flex;align-items:center;gap:6px"><div style="height:10px;border-radius:3px;background:${CULT[cu]};width:${(v * 400).toFixed(1)}px;opacity:${k === S.cube ? 1 : .55}"></div><span style="color:var(--ink3);font-weight:600">${v ? (v * 100).toFixed(1) + '%' : ''}</span></div></td>`; }).join('')}</tr>`).join('')}</table></div>`);
 

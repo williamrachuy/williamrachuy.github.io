@@ -19,7 +19,7 @@ window.RulesPage = function () {
       <li><b>Hunter</b> — look at a face-down card and take it (hidden).</li>
       <li><b>Scavenger</b> — take a face-up card.</li>
       <li><b>Reveal</b> — look at a face-down card and return it face-up (only while an opponent still has picks).</li>
-      <li><b>Booster</b> — pick one, pass; direction alternates each round. Leftovers discarded face-down.</li>
+      <li><b>Booster</b> — pick one, pass; the direction changes each round. Leftovers discarded face-down.</li>
     </ul></div></details>
   <details class="rcard" open><summary>${svgi('scroll')}House rules</summary><div class="rb"><ul>
     <li><b>Format</b> — Movie block (sets 1–10) mechanics. Rule of four. No reshuffling the draw deck.</li>

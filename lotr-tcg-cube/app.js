@@ -29,9 +29,14 @@ const SIDES = [['FP','Free Peoples'],['S','Shadow'],['Site','Sites'],['Ring','Th
 const COUNTS_IN = {}; // id -> {cubeKey:count}
 D.cubes.forEach(q => q.list.forEach(([id, n]) => (COUNTS_IN[id] = COUNTS_IN[id] || {})[q.key] = n));
 const IMG = c => c.img ? 'https://cdn.lotrtcgpc.net/cards/' + c.img : 'data:,'; // no picture: the card is written out (__fb)
-/* Who may bear the Ring: they lead every list, whatever it is grouped by. */
-const BEARERS = ['Alternate Ring-bearers', 'Frodo'];
-const bearer = c => c.t === 'Frodo' && c.rb ? BEARERS[1] : c.rb ? BEARERS[0] : null;
+/* Every list runs in this order, whatever it is grouped or sorted by: the Rings, the Ring-bearers, the card pool, the sites. */
+const PARTS = [['The One Ring', 'Ring', 'Rings'], ['Ring-bearers', 'Ring-bearer', 'Ring-bearers'], null, ['Sites', 'site', 'sites']], POOL = 2;
+const part = c => c.ty === 'The One Ring' ? 0 : c.rb ? 1 : c.ty === 'Site' ? 3 : POOL;
+const copies = list => list.reduce((s, e) => s + e.n, 0);
+/* What counts as cards of a cube is its card pool alone. A list without any (a search for Frodo, the sites) counts what it has;
+   a drafted pool counts all of it. */
+function counted(list, key) { if (key === 'pool') return list; const p = list.filter(e => part(e.c) === POOL); return p.length ? p : list; }
+const size = (list, key) => copies(counted(list, key));
 const WIKI = c => `https://lotrtcgwiki.com/wiki/lotr${String(c.set).padStart(2,'0')}${String(c.num).padStart(3,'0')}`;
 const cultIdx = c => { const i = CULT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
 const isChar = c => c.ty === 'Companion' || c.ty === 'Ally' || c.ty === 'Minion';
@@ -42,7 +47,8 @@ function poolCube() {
   return null;
 }
 function cubeOf(key) { return key === 'pool' ? poolCube() : CUBES[key]; }
-/* A cube lists every card once; its extra copies are only for the draft simulator. A drafted pool may hold several of one. */
+/* A cube lists every card once (a reprint in another set is a card of its own: The Ruling Ring of sets 1, 4 and 7);
+   its extra copies are only for the draft simulator. A drafted pool may hold several of one. */
 function entries(key) { const q = cubeOf(key); return q ? q.list.map(([id, n]) => ({c: CARD[id], n: key === 'pool' ? n : 1})) : []; }
 
 /* ---------- state ---------- */
@@ -93,7 +99,7 @@ function parseQ(q) {
 }
 function testTok(c, t) {
   const v = norm(t.v), k = t.k;
-  if (!k && c.rb && (/^ring-?bearers?$/.test(v) || (v === 'alternate' && bearer(c) === BEARERS[0]))) return true;
+  if (!k && c.rb && (/^ring-?bearers?$/.test(v) || (v === 'alternate' && c.t !== 'Frodo'))) return true;
   if (!k) return c.nameN.includes(v) || c.plain.includes(v) || norm(c.race).includes(v);
   if (NUMK[k]) { const x = c[NUMK[k]]; if (x == null) return false; return OPS[t.op](+x, +t.v); }
   switch (k) {
@@ -144,20 +150,22 @@ function sortList(list, key, dir) {
   return list.slice().sort((a, b) => (f(a, b) * dir) || SORTS.cu(a, b) || SORTS.tw(a, b) || SORTS.num(a, b));
 }
 const GROUPS = {
-  cu:  {name:'Culture', key:c => c.cu, order:k => cultIdx(k), label:k => `${glyph(k)}<h3>${k === 'Ring' ? 'The One Ring' : k}</h3>`},
+  cu:  {name:'Culture', key:c => c.cu, order:k => cultIdx(k), label:k => `${glyph(k)}<h3>${k}</h3>`},
   ty:  {name:'Type', key:c => c.ty, order:k => TYPES.indexOf(k), label:k => `<span class="glyph" style="--cc:#bababa">${svgi(k)}</span><h3>${k}</h3>`},
   sk:  {name:'Side', key:c => c.sk, order:k => SIDES.findIndex(s => s[0] === k), label:k => `<h3>${SIDES.find(s => s[0] === k)[1]}</h3>`},
-  tw:  {name:'Twilight', key:c => c.ty === 'Site' ? 'Site' : (c.tw ?? '–'), order:k => k === 'Site' ? 99 : +k, label:k => k === 'Site' ? '<h3>Sites</h3>' : `${twi(+k, 24)}<h3>Twilight ${k}</h3>`},
+  tw:  {name:'Twilight', key:c => c.tw ?? '–', order:k => +k, label:k => `${twi(+k, 24)}<h3>Twilight ${k}</h3>`},
   set: {name:'Set', key:c => c.set, order:k => +k, label:k => `<h3>${ROMAN[k]} · ${SETN[k]}</h3>`},
   r:   {name:'Rarity', key:c => c.r, order:k => RAR.indexOf(k), label:k => `<h3><span class="rar ${rarCls(k)}">${k}</span> ${RARN[k]}</h3>`},
   race:{name:'Race', key:c => c.race || '—', order:k => k === '—' ? 'zz' : k, label:k => `<h3>${k}</h3>`},
   none:{name:'None'},
 };
 function groupList(list, g) {
-  const G = GROUPS[g]; if (!G || !G.key) return [{k:'all', items:list}];
+  const G = GROUPS[g], parts = PARTS.map((p, i) => ({k:p && p[0], own:true, items:list.filter(e => part(e.c) === i)}));
+  if (!G || !G.key) return [{k:'all', items:parts.flatMap(p => p.items)}];
   const m = new Map();
-  list.forEach(e => { const k = bearer(e.c) || G.key(e.c); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
-  return [...m.entries()].map(([k, items]) => ({k, items})).sort((a, b) => { const p = BEARERS.indexOf(a.k), q = BEARERS.indexOf(b.k); if (p >= 0 || q >= 0) return p < 0 ? 1 : q < 0 ? -1 : p - q; const x = G.order(a.k), y = G.order(b.k); return x < y ? -1 : x > y ? 1 : 0; });
+  parts[POOL].items.forEach(e => { const k = G.key(e.c); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
+  const pool = [...m.entries()].map(([k, items]) => ({k, items})).sort((a, b) => { const x = G.order(a.k), y = G.order(b.k); return x < y ? -1 : x > y ? 1 : 0; });
+  return [...parts.slice(0, POOL), ...pool, ...parts.slice(POOL + 1)].filter(p => p.items.length);
 }
 
 /* ---------- rendering helpers ---------- */
@@ -205,28 +213,28 @@ function home() {
   const pool = poolCube();
   const tiles = [...D.cubes, ...(pool ? [pool] : [])].map(q => {
     const ents = entries(q.key);
-    const tot = ents.reduce((s, e) => s + e.n, 0);
+    const tot = size(ents, q.key);
     const cults = CULT_ORDER.filter(k => k !== 'Site' && k !== 'Ring' && ents.some(e => e.c.cu === k));
     const feat = (FEATURE[q.key] || ents.filter(e => isChar(e.c)).slice(0, 3).map(e => e.c.id)).map(id => CARD[id]).filter(Boolean);
     return `<a class="cubetile" href="#/${q.key}/list">
       <div class="fan">${feat.map(c => cardHTML(c, 0, 'data-noopen')).join('')}</div>
       <h3>${BLOCK_ICON[q.key] ? `<img class="bi" src="${GEMPI}cultures/${BLOCK_ICON[q.key]}.svg" alt="" onerror="this.remove()">` : ''}${q.name}</h3>
-      <div class="meta"><span>${q.sets.length ? q.sets.map(s => ROMAN[s]).join(' · ') : 'Draft pool'}</span><span><b style="color:var(--ink)">${tot}</b> cards${tot > ents.length ? ` · ${ents.length} unique` : ''}</span></div>
+      <div class="meta"><span>${q.sets.length ? q.sets.map(s => ROMAN[s]).join(' · ') : 'Draft pool'}</span><span><b style="color:var(--ink)">${tot}</b> cards${q.key === 'pool' && tot > ents.length ? ` · ${ents.length} unique` : ''}</span></div>
       <div class="cults">${cults.map(k => glyph(k, 22)).join('')}</div></a>`;
   }).join('');
   $('#main').innerHTML = `<div class="hero"><h1>The Lord of the Rings TCG Cube</h1><svg class="rule" viewBox="0 0 220 12" fill="currentColor">${GLYPH.ornament}</svg></div><div class="cubes">${tiles}</div>`;
 }
 
 /* ---------- filters bar (shared by list & analysis) ---------- */
+const filtered = f => !!(['cu','sk','ty','r','set'].some(k => f[k].length) || f.q || f.tw !== '');
 function filterBar(all, opts = {}) {
   const f = S.f;
-  const cnt = (k, v) => applyF(all, f, k).filter(e => (k === 'set' ? String(e.c.set) : e.c[k]) === v).reduce((s, e) => s + e.n, 0);
+  const cnt = (k, v) => size(applyF(all, f, k).filter(e => (k === 'set' ? String(e.c.set) : e.c[k]) === v), S.cube);
   const cults = CULT_ORDER.filter(k => all.some(e => e.c.cu === k));
   const sets = [...new Set(all.map(e => e.c.set))].sort((a, b) => a - b);
   const types = TYPES.filter(t => all.some(e => e.c.ty === t));
   const tw = f.tw === '' ? null : String(f.tw).split('-').map(Number);
   const twMax = Math.max(...all.map(e => e.c.ty === 'Site' ? 0 : (e.c.tw || 0)));
-  const active = ['cu','sk','ty','r','set'].some(k => f[k].length) || f.q || f.tw !== '';
   return `<div class="filters ${S.fopen ? '' : 'collapsed'}">
     <div class="fgroup">${SIDES.filter(([k]) => all.some(e => e.c.sk === k)).map(([k, n]) => `<button class="chip ${f.sk.includes(k) ? 'on' : ''}" data-tog="sk" data-v="${k}">${n}<span class="n">${cnt('sk', k)}</span></button>`).join('')}</div>
     <span class="sep"></span>
@@ -238,7 +246,7 @@ function filterBar(all, opts = {}) {
     ${sets.length > 1 ? `<span class="sep"></span><div class="fgroup">${sets.map(s => `<button class="chip ${f.set.includes(String(s)) ? 'on' : ''}" data-tog="set" data-v="${s}" title="${SETN[s]}">${ROMAN[s]}</button>`).join('')}</div>` : ''}
     <span class="sep"></span>
     <div class="rng" title="Twilight cost">${svgi('twilight')}<select class="sel" data-tw="0">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && tw[0] === v ? 'selected' : ''}>${v === '' ? 'min' : v}</option>`).join('')}</select>–<select class="sel" data-tw="1">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && (tw[1] ?? tw[0]) === v ? 'selected' : ''}>${v === '' ? 'max' : v}</option>`).join('')}</select></div>
-    ${active ? `<button class="btn sm" data-act="reset" style="margin-left:auto">${svgi('reset')}Clear</button>` : ''}
+    ${filtered(f) ? `<button class="btn sm" data-act="reset" style="margin-left:auto">${svgi('reset')}Clear</button>` : ''}
   </div>`;
 }
 function bindFilters(root, rerender) {
@@ -287,23 +295,32 @@ function listPage() {
   drawList(all);
 }
 let CUR_ORDER = [];
+/* "360 cards"; with a search or a filter "12 / 360", and after it what was found outside the card pool: "1 Ring · 3 Ring-bearers" */
+function countHTML(list, all) {
+  const whole = size(all, S.cube);
+  if (!filtered(S.f)) return `<b>${whole}</b> cards`;
+  if (S.cube === 'pool') return `<b>${copies(list)}</b> / ${whole}`;
+  const n = PARTS.map((p, i) => copies(list.filter(e => part(e.c) === i)));
+  const out = PARTS.map((p, i) => p && n[i] ? `<b>${n[i]}</b> ${p[n[i] === 1 ? 1 : 2]}` : '').filter(Boolean);
+  if (n[POOL] || !out.length) out.unshift(`<b>${n[POOL]}</b> / ${whole}`);
+  return out.join(' · ');
+}
 function drawList(all) {
   $('#fbar').innerHTML = filterBar(all);
   const list = sortList(applyF(all, S.f), S.f.sort, S.f.dir);
   CUR_ORDER = [];
-  const tot = list.reduce((s, e) => s + e.n, 0), totAll = all.reduce((s, e) => s + e.n, 0);
-  $('#count').innerHTML = `<b>${tot}</b> / ${totAll}`;
+  $('#count').innerHTML = countHTML(list, all);
   const nf = ['cu','sk','ty','r','set'].reduce((a, k) => a + S.f[k].length, 0) + (S.f.tw !== '' ? 1 : 0);
   if ($('#fcnt')) $('#fcnt').textContent = nf ? ` · ${nf}` : '';
   const out = $('#out'); out.style.setProperty('--cw', S.f.size + 'px');
   if (!list.length) { out.innerHTML = `<div style="text-align:center;padding:60px;color:var(--ink3)">No cards match.</div>`; return; }
   const groups = groupList(list, S.f.group), G = GROUPS[S.f.group];
-  const maxG = Math.max(...groups.map(g => g.items.reduce((s, e) => s + e.n, 0)));
+  const maxG = Math.max(...groups.map(g => copies(g.items)));
   out.innerHTML = groups.map(g => {
     g.items.forEach(e => CUR_ORDER.push(e.c.id));
-    const n = g.items.reduce((s, e) => s + e.n, 0);
+    const n = copies(g.items);
     const gid = S.f.group + ':' + g.k;
-    const head = G.label ? `<div class="ghead" data-g="${esc(gid)}" style="--cc:${S.f.group === 'cu' && CULT[g.k] || 'var(--ink-3)'}">${BEARERS.includes(g.k) ? `<h3>${g.k}</h3>` : G.label(g.k)}<span class="n">${n}</span><span class="bar2"><i style="width:${(n / maxG * 100).toFixed(1)}%"></i></span></div>` : '';
+    const head = G.label ? `<div class="ghead" data-g="${esc(gid)}" style="--cc:${S.f.group === 'cu' && CULT[g.k] || 'var(--ink-3)'}">${g.own ? `<h3>${g.k}</h3>` : G.label(g.k)}<span class="n">${n}</span><span class="bar2"><i style="width:${(n / maxG * 100).toFixed(1)}%"></i></span></div>` : '';
     let body;
     if (S.f.view === 'table') body = tableHTML(g.items);
     else if (S.f.view === 'text') body = `<div class="spoil">${g.items.map(spoilHTML).join('')}</div>`;
@@ -413,7 +430,7 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('touchstart', () => { tip.style.display = 'none'; }, {passive:true});
 
 /* expose shared helpers for other modules */
-window.LC = {D, CARD, CUBES, CUBE_KEYS, S, $, $$, esc, IMG, SETN, ROMAN, TYPES, RAR, RARN, SIDES, cubeOf, entries, applyF, sortList, cardHTML, gtext, glyph, svgi, openCard, closeCard, toast, statLine, isChar, rarCls, href, syncHash, filterBar, bindFilters, poolCube, DEF, cultIdx, imgTag};
+window.LC = {D, CARD, CUBES, CUBE_KEYS, S, $, $$, esc, IMG, SETN, ROMAN, TYPES, RAR, RARN, SIDES, cubeOf, entries, applyF, sortList, part, counted, cardHTML, gtext, glyph, svgi, openCard, closeCard, toast, statLine, isChar, rarCls, href, syncHash, filterBar, bindFilters, poolCube, DEF, cultIdx, imgTag};
 
 /* ---------- router ---------- */
 function render() {
