@@ -135,7 +135,7 @@
   <script>
     (() => {
       const TITLE   = 'ADIVIDIARDI';
-      const VERSION = '20261014.1';
+      const VERSION = '20261223.1';
       const COMMIT  = 'pending';
 
       const stage          = document.getElementById('stage');
@@ -181,6 +181,7 @@
       const catOrbImg    = new Image(); catOrbImg.src = 'catorb.png';
       const aboutQuestionImg = new Image(); aboutQuestionImg.src = 'assets/icons/about-question.svg';
       const cubeCobraCardbackImg = new Image(); cubeCobraCardbackImg.src = 'assets/cube-cobra-cardback.png';
+      const lotrCardbackImg = new Image(); lotrCardbackImg.src = 'assets/lotr-tcg-cardback.png';
       const gregEganCoverImg = new Image(); gregEganCoverImg.src = 'assets/greg-egan-cover.jpg';
       const gebCoverImg = new Image(); gebCoverImg.src = 'assets/geb-cover.jpg';
       const paleBlueDotCoverImg = new Image(); paleBlueDotCoverImg.src = 'assets/pale-blue-dot-cover.jpg';
@@ -612,6 +613,7 @@
           { path: 'cassie/',          color: '#7d8c6a', cardImg: cassieSableImg, r0: 9.6, anim: 'white-sable', speed: 0.95 }, // Cassie and the White Sable — the sable herself
           { path: 'library/#schilds-ladder', color: '#39415f', cardImg: gregEganCoverImg, r0: 10.0, speed: 0.96 }, // Schild's Ladder library orb
           { path: 'battlebox/', color: '#665034', cardImg: cubeCobraCardbackImg, r0: 10.2, speed: 0.98 }, // Battlebox (the game server; invite-only) — the Magic cardback orb
+          { path: 'lotr/', color: '#7a3a12', cardImg: lotrCardbackImg, r0: 10.2, speed: 0.98 }, // LotR TCG (the game server; invite-only) — the Lord of the Rings cardback orb
           { path: 'library/#godel-escher-bach', color: '#5a4634', cardImg: gebCoverImg, r0: 10.0, speed: 0.95 }, // Godel, Escher, Bach library orb
           { path: 'library/#pale-blue-dot', color: '#4e5c6b', cardImg: paleBlueDotCoverImg, r0: 10.0, speed: 0.95 }, // Pale Blue Dot library orb
           { url: 'https://brickset.com/sets/ownedby-AlphaDraconis', title: 'Brickset', color: '#c91a09', cardImg: brickImg, r0: 8.6, anim: 'brick-2x4', speed: 0.97 }, // red 2x4 brick: my LEGO collection on Brickset
@@ -3691,7 +3693,7 @@
         'qr': 'QR', 'missile-command': 'Missile Command', 'pyramid': 'Pyramid',
         'chronicler/': 'The Chronicler', 'cassie/': 'Cassie', 'combo/': 'Combo', 'library/#schilds-ladder': "Schild's Ladder",
         'library/#godel-escher-bach': 'Gödel, Escher, Bach', 'library/#pale-blue-dot': 'Pale Blue Dot',
-        'battlebox/': 'Battlebox',
+        'battlebox/': 'Battlebox', 'lotr/': 'LotR TCG',
       };
 
       function orbInfo(ap) {
