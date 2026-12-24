@@ -32,15 +32,14 @@ window.RulesPage = function () {
   <details class="rcard" open><summary>Reflections house rules</summary><div class="rb">
     <p>These apply in Reflections games only.</p><ul>
     <li><b>Cycling</b>: when you reconcile, discard as usual, then put any number of cards from your hand under your deck, in the order you choose, then draw.</li>
-    <li><b>Playing a character again</b>: you may play a unique Free Peoples character you already have in play, if title, type and race are the same. The old card is discarded. Wounds, burdens, tokens and the cards on it stay. This includes the Ring-bearer.</li>
+    <li><b>Playing a character again</b>: you may play a unique Free Peoples character you already have in play, if title, type and race are the same. The old card is discarded. Wounds, tokens and the cards on it stay. The Ring-bearer can never be replaced.</li>
     <li><b>Sites</b>: whoever takes control of a site, or liberates one, chooses which. A site can be taken only from behind the current Free Peoples player.</li>
     <li><b>Unused twilight</b>: when the Free Peoples player does not move again, each Shadow player may spend what is left, at the very end of the turn. Each of these can be done once:
       <div class="costs">
         <span>${twi(1)}</span><span>Store one twilight. In a later Shadow phase of yours, add stored twilight to the pool.</span>
         <span>${twi(2)}</span><span>Take control of a site.</span>
         <span>${twi(3)}</span><span>Add a threat.</span>
-        <span>${twi(4)}</span><span>Wound a companion. The Free Peoples player chooses which.</span>
-        <span>${twi(5)}</span><span>Search your deck for a Shadow card, reveal it and take it into your hand.</span>
+        <span>${twi(4)}</span><span>Search your deck for a Shadow card, reveal it, shuffle your deck and put the card on top.</span>
       </div></li>
   </ul></div></details>
   <details class="rcard" open><summary>Reflections errata</summary><div class="rb"><div class="erlist">
