@@ -178,9 +178,9 @@ h2{font-size:var(--fs-3);color:var(--ink)}
 .card .cf:has(>img){background:#050505}
 @media (hover:hover){.card:hover .cf{box-shadow:0 1px 2px rgb(0 0 0/.55),0 2px 6px rgb(0 0 0/.35),var(--glow)}}
 /* the light multiplies as well, as at the tables: the picture grows brighter and keeps its colours */
-.card .cf>img,.card .cf>.sheen{transition:filter var(--dur-fast)}
-@media (hover:hover){.card:hover .cf>:is(img,.sheen),.flip:hover .back{filter:brightness(1.12) contrast(1.03)}}
-:is(.picked,.card.sel) .cf>:is(img,.sheen),.card:focus-visible .cf>:is(img,.sheen){filter:brightness(1.16) contrast(1.03)}
+.card .cf>img{transition:filter var(--dur-fast)}
+@media (hover:hover){.card:hover .cf>img,.flip:hover .back{filter:brightness(1.12) contrast(1.03)}}
+:is(.picked,.card.sel) .cf>img,.card:focus-visible .cf>img{filter:brightness(1.16) contrast(1.03)}
 .card:focus-visible{outline:0}
 .card:focus-visible .cf{box-shadow:var(--glow)}
 .picked .cf::after,.card.sel .cf::after{box-shadow:var(--sel-ring),inset 0 0 8px 2px rgb(255 255 255/.4);background:color-mix(in srgb,var(--ink) 10%,transparent)}
@@ -263,7 +263,6 @@ h2{font-size:var(--fs-3);color:var(--ink)}
 /* ---------- hover preview (beside, never over; no pointer) ---------- */
 #peek{position:fixed;z-index:90;width:clamp(240px,20vw,300px);pointer-events:none;border-radius:var(--card-radius);overflow:hidden;box-shadow:var(--shadow-2);display:none;animation:fade .1s}
 #peek img{width:100%;display:block}
-.sheen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none} /* the light on a foil card (foil.js) */
 
 /* ---------- analysis ---------- */
 .dash{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--sp-3)}

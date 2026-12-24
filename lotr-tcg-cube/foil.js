@@ -1,3 +1,4 @@
+/* NOT LOADED: the owner did not like the effect (2026-12-23). Kept for another try: needs a script tag, and crossorigin + data-foil on the pictures (commit 89d318d). */
 /* Foil, as at the tables (client/src/ui/foil.ts there): every card of Reflections has a light of its own that never leaves its frame. A card at rest has its streak where chance has put it
    and costs nothing; the card under the mouse is turned in the light, and its large picture shows the same light; a large card nobody points at sways slowly.
    A picture marked data-foil gets a canvas over it, drawn by one WebGL context. Without WebGL, or without leave to read the picture, the picture stays as it is. */
