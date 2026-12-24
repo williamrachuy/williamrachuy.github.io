@@ -1,39 +1,52 @@
-/* Rules page — condensed from the cube owner's rule docs */
+/* Rules page — the cube owner's rules, as the tables at adividiardi.com/lotr play them */
 (() => {
 'use strict';
-const {CARD, $, IMG, gtext, svgi, openCard} = window.LC;
+const {CARD, $, IMG, gtext} = window.LC;
 window.RulesPage = function () {
   const er = Object.values(CARD).filter(c => c.e);
   $('#main').innerHTML = `<div class="rules">
-  <details class="rcard" open><summary>${svgi('draft')}Draft</summary><div class="rb">
-    <table class="dtab"><tr><th></th><th>2 players</th><th>3 players</th><th>4 players</th></tr>
-      <tr><th>Ring</th><td>Open draft</td><td>1× Isildur's Bane, 2× Ruling Ring · face-down</td><td>1× Isildur's Bane, 3× Ruling Ring · face-down</td></tr>
-      <tr><th>Ring-bearer</th><td>Hunter-scavenger</td><td>Hunter-scavenger, C starts, counter-clockwise</td><td>Hunter-scavenger, D starts, counter-clockwise</td></tr>
-      <tr><th>Sites</th><td>—</td><td>Piles [1,4,7] [2,5,8] [3,6,9], pass</td><td>Piles [1,6] [2,7] [3,8] [4,9]; each gets a Bridge (5)</td></tr>
-      <tr><th>Companions</th><td>In FP packs</td><td>11 dealt → draft 8</td><td>8 each · all</td></tr>
-      <tr><th>Free Peoples</th><td>12 face-down, 3 picks each ×15</td><td>12 → 9 ×3, then 13 → 10</td><td>Rest of 45 each, packs ≤ 12 · all</td></tr>
-      <tr><th>Shadow</th><td>Same as FP</td><td>12 → 9 ×5</td><td>45 each, packs ≤ 12 · all</td></tr>
-      <tr><th>Result</th><td colspan="3">1 Ring · 1 Ring-bearer · 45 Free Peoples · 45 Shadow · 9 sites (1–9)</td></tr>
-    </table>
+  <details class="rcard" open><summary>Draft</summary><div class="rb">
+    <p>A die decides who begins. The card pool is drafted first, then Frodo, the Ring and the sites in open picks. In Reflections the Ring-bearer comes before the pool, and there is no Frodo.</p>
+    <div class="wrapx"><table class="dtab"><tr><th></th><th>2 players</th><th>3 players</th><th>4 players</th></tr>
+      <tr><th>Ring-bearer (Reflections)</th><td colspan="3">First of all: chosen in turn, or dealt at random</td></tr>
+      <tr><th>Hunter-Scavenger</th><td>15 rounds, each a Free Peoples and a Shadow pack of 12; 3 picks each from both</td><td>–</td><td>–</td></tr>
+      <tr><th>Booster: Companions</th><td>11, take 8</td><td>11, take 8</td><td>Up to 8 each, take all</td></tr>
+      <tr><th>Booster: Free Peoples</th><td>12, take 9 (three times); 13, take 10</td><td>12, take 9 (three times); 13, take 10</td><td>The rest of 45, packs of up to 12, take all</td></tr>
+      <tr><th>Booster: Shadow</th><td>12, take 9 (five times)</td><td>12, take 9 (five times)</td><td>45, packs of up to 12, take all</td></tr>
+      <tr><th>Rotisserie (Reflections)</th><td colspan="3">The whole cube lies open. In every turn one player picks a Free Peoples card and the next a Shadow card, shown together, until everyone has 45 of each side</td></tr>
+      <tr><th>Frodo, Ring, sites 1 to 9</th><td colspan="3">Open, in turn, one each. Where there are too few for everyone, a picked card stays for the others</td></tr>
+      <tr><th>Result</th><td colspan="3">101 cards: 45 Free Peoples · 45 Shadow · 1 Ring-bearer · 1 Ring · 9 sites</td></tr>
+    </table></div>
     <ul>
-      <li><b>Hunter</b> — look at a face-down card and take it (hidden).</li>
-      <li><b>Scavenger</b> — take a face-up card.</li>
-      <li><b>Reveal</b> — look at a face-down card and return it face-up (only while an opponent still has picks).</li>
-      <li><b>Booster</b> — pick one, pass; the direction changes each round. Leftovers discarded face-down.</li>
+      <li><b>Hunter-Scavenger</b>: while one player drafts Free Peoples, the other drafts Shadow. After every move the two swap packs.</li>
+      <li><b>Hunter</b>: look at a face-down card and take it (hidden).</li>
+      <li><b>Scavenger</b>: take a face-up card.</li>
+      <li><b>Reveal</b>: look at a face-down card and return it face up (only while the opponent still has picks in that pack).</li>
+      <li><b>Booster</b>: pick one, pass the rest; the direction changes each round. What is left over is discarded face down.</li>
     </ul></div></details>
-  <details class="rcard" open><summary>${svgi('scroll')}House rules</summary><div class="rb"><ul>
-    <li><b>Format</b> — Movie block (sets 1–10) mechanics. Rule of four. No reshuffling the draw deck.</li>
-    <li><b>Deck</b> — minimum 40: 20 Free Peoples + 20 Shadow (1:1), not counting Ring-bearer, Ring and sites.</li>
-    <li><b>Cycling</b> — when reconciling: discard (1 or down to hand size) → put any number from hand on the bottom of your deck → draw up.</li>
-    <li><b>Replaying a character</b> — you may play a unique Free Peoples character with the same title, type and race as one in play; it replaces the old card. Wounds, burdens and borne cards stay.</li>
-    <li><b>Unused twilight</b> — end of turn, if the Shadow player can spot 5+ twilight, choose one: <i>prime</i> a Shadow card (search, reveal, set beside deck, draw it instead of a card later) · <i>take control</i> of a site · <i>add a threat</i>. Options unlock by block.</li>
-    <li><b>Site control</b> — Shadow may control any site behind the fellowship; Free Peoples may liberate any controlled site.</li>
-    <li><b>Errata</b> — Comprehensive Rules errata are <i>not</i> used; cards play as printed, except the cube errata below.</li>
+  <details class="rcard" open><summary>All cubes</summary><div class="rb"><ul>
+    <li><b>Format</b>: Movie block (sets 1–10) mechanics. Rule of four. No reshuffling the draw deck.</li>
+    <li><b>Deck</b>: at least 40 cards, 20 Free Peoples and 20 Shadow (1:1), not counting Ring-bearer, Ring and sites.</li>
+    <li><b>Errata</b>: the errata of the Comprehensive Rules are <i>not</i> used. Cards play as printed, in Reflections with the cube errata below.</li>
   </ul></div></details>
-  <details class="rcard" open><summary>${svgi('Condition')}Cube errata</summary><div class="rb"><div class="erlist">
+  <details class="rcard" open><summary>Reflections house rules</summary><div class="rb">
+    <p>These apply in Reflections games only.</p><ul>
+    <li><b>Cycling</b>: when you reconcile, discard as usual, then put any number of cards from your hand under your deck, in the order you choose, then draw.</li>
+    <li><b>Playing a character again</b>: you may play a unique Free Peoples character you already have in play, if title, type and race are the same. The old card is discarded. Wounds, burdens, tokens and the cards on it stay. This includes the Ring-bearer.</li>
+    <li><b>Sites</b>: whoever takes control of a site, or liberates one, chooses which. A site can be taken only from behind the current Free Peoples player.</li>
+    <li><b>Unused twilight</b>: when the Free Peoples player does not move again, each Shadow player may spend what is left, at the very end of the turn. Each of these can be done once:
+      <div class="costs">
+        <span>${twi(1)}</span><span>Store one twilight. In a later Shadow phase of yours, add stored twilight to the pool.</span>
+        <span>${twi(2)}</span><span>Take control of a site.</span>
+        <span>${twi(3)}</span><span>Add a threat.</span>
+        <span>${twi(4)}</span><span>Wound a companion. The Free Peoples player chooses which.</span>
+        <span>${twi(5)}</span><span>Search your deck for a Shadow card, reveal it and take it into your hand.</span>
+      </div></li>
+  </ul></div></details>
+  <details class="rcard" open><summary>Reflections errata</summary><div class="rb"><div class="erlist">
     ${er.map(c => `<div class="eritem" data-id="${c.id}" data-order="${er.map(x => x.id).join(',')}"><img src="${IMG(c)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${c.u ? '• ' : ''}${c.name}</b> <span class="sub">${c.n}</span><div class="gtext" style="margin-top:4px">${gtext(c.e)}</div></div></div>`).join('')}
   </div></div></details>
-  <details class="rcard"><summary>${svgi('link')}Reference</summary><div class="rb"><ul>
+  <details class="rcard"><summary>Reference</summary><div class="rb"><ul>
     <li><a href="https://lotrtcgwiki.com/wiki/_media/comprehensive-3.0.pdf" target="_blank" rel="noopener">Comprehensive Rules 3.0</a></li>
     <li><a href="https://lotrtcgwiki.com/" target="_blank" rel="noopener">LotR TCG Wiki</a></li>
   </ul></div></details>

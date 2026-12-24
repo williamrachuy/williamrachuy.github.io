@@ -16,6 +16,7 @@ D.cards.forEach(c => {
   c.plain = norm(c.g.replace(/<[^>]+>/g, ' '));
   c.nameN = norm(c.name);
   c.kwN = (c.kw || []).map(k => norm(k.replace(/[+\d]/g, '')).trim());
+  if (!c.rb) delete c.res; // resistance matters on a Ring-bearer only
   CARD[c.id] = c;
 });
 const CUBES = {}; D.cubes.forEach(q => CUBES[q.key] = q);
@@ -38,12 +39,14 @@ const copies = list => list.reduce((s, e) => s + e.n, 0);
 function counted(list, key) { if (key === 'pool') return list; const p = list.filter(e => part(e.c) === POOL); return p.length ? p : list; }
 const size = (list, key) => copies(counted(list, key));
 const WIKI = c => `https://lotrtcgwiki.com/wiki/lotr${String(c.set).padStart(2,'0')}${String(c.num).padStart(3,'0')}`;
+/* The errata belong to Reflections: in the block cubes the cards play as printed. */
+const errata = c => c.e && (S.page === 'rules' || S.cube === 'reflections' || (S.cube === 'pool' && (poolCube() || {}).from === 'reflections')) ? c.e : '';
 const cultIdx = c => { const i = CULT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
 const isChar = c => c.ty === 'Companion' || c.ty === 'Ally' || c.ty === 'Minion';
 const rarCls = r => r === 'R+' ? 'Rp' : r;
 
 function poolCube() {
-  try { const p = JSON.parse(localStorage.getItem('lotrcube.pool') || 'null'); if (p && p.list && p.list.length) return {key:'pool', name:'My Pool', sets:[], list:p.list.filter(([id]) => CARD[id])}; } catch (e) {}
+  try { const p = JSON.parse(localStorage.getItem('lotrcube.pool') || 'null'); if (p && p.list && p.list.length) return {key:'pool', name:'My Pool', from:p.cube, sets:[], list:p.list.filter(([id]) => CARD[id])}; } catch (e) {}
   return null;
 }
 function cubeOf(key) { return key === 'pool' ? poolCube() : CUBES[key]; }
@@ -114,7 +117,7 @@ function testTok(c, t) {
     case 'sig': case 'signet': return norm(c.sig).startsWith(v);
     case 'phase': case 'tm': return (c.tm || []).some(x => norm(x).startsWith(v)) || c.plain.includes(v + ':');
     case 'item': case 'ic': return (c.ic || []).some(x => norm(x).includes(v));
-    case 'is': return v === 'unique' ? c.u : v === 'errata' ? !!c.e : v === 'rb' || v === 'ringbearer' ? !!c.rb : v === 'character' ? isChar(c) : false;
+    case 'is': return v === 'unique' ? c.u : v === 'errata' ? !!errata(c) : v === 'rb' || v === 'ringbearer' ? !!c.rb : v === 'character' ? isChar(c) : false;
   }
   return c.nameN.includes(norm(t.k + t.op + t.v));
 }
@@ -151,7 +154,7 @@ function sortList(list, key, dir) {
 }
 const GROUPS = {
   cu:  {name:'Culture', key:c => c.cu, order:k => cultIdx(k), label:k => `${glyph(k)}<h3>${k}</h3>`},
-  ty:  {name:'Type', key:c => c.ty, order:k => TYPES.indexOf(k), label:k => `<span class="glyph" style="--cc:#bababa">${svgi(k)}</span><h3>${k}</h3>`},
+  ty:  {name:'Type', key:c => c.ty, order:k => TYPES.indexOf(k), label:k => `<h3>${k}</h3>`},
   sk:  {name:'Side', key:c => c.sk, order:k => SIDES.findIndex(s => s[0] === k), label:k => `<h3>${SIDES.find(s => s[0] === k)[1]}</h3>`},
   tw:  {name:'Twilight', key:c => c.tw ?? '–', order:k => +k, label:k => `${twi(+k, 24)}<h3>Twilight ${k}</h3>`},
   set: {name:'Set', key:c => c.set, order:k => +k, label:k => `<h3>${ROMAN[k]} · ${SETN[k]}</h3>`},
@@ -187,7 +190,7 @@ function fallback(c) {
 window.__fb = el => { const h = el.closest('[data-id]'); if (!h) return; const c = CARD[h.dataset.id]; el.outerHTML = fallback(c); };
 const imgTag = c => `<img loading="lazy" decoding="async" src="${IMG(c)}" alt="${esc(c.name)}" onerror="__fb(this)">`;
 function cardHTML(c, n, extra = '') {
-  const cap = [n > 1 ? `<b class="ct-qty">×${n}</b>` : '', c.e ? '<span class="ct-er">Cube errata</span>' : '', c.tags ? `<span>${c.tags.join(' ')}</span>` : ''].filter(Boolean).join('');
+  const cap = [n > 1 ? `<b class="ct-qty">×${n}</b>` : '', errata(c) ? '<span class="ct-er">Cube errata</span>' : '', c.tags ? `<span>${c.tags.join(' ')}</span>` : ''].filter(Boolean).join('');
   return `<div class="card${c.ty === 'Site' ? ' site' : ''}" data-id="${c.id}" style="--cc:${CULT[c.cu]}" ${extra}><div class="cf">${imgTag(c)}</div>${cap ? `<div class="ct-cap">${cap}</div>` : ''}</div>`;
 }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
@@ -197,13 +200,13 @@ const statLine = c => [c.tw != null && c.ty !== 'Site' ? twi(c.tw, 16) : '', c.s
 function header() {
   const cube = S.cube, pool = poolCube();
   const keys = [...CUBE_KEYS, ...(pool ? ['pool'] : [])];
-  const tab = (p, ico, label) => `<a href="${href(cube, p, ['list','analysis'].includes(p) && ['list','analysis'].includes(S.page) ? S.f : null)}" class="${S.page === p ? 'on' : ''}">${svgi(ico)}<span>${label}</span></a>`;
+  const tab = (p, ico, label) => `<a href="${href(cube, p, ['list','analysis'].includes(p) && ['list','analysis'].includes(S.page) ? S.f : null)}" class="${S.page === p ? 'on' : ''}" title="${label}" aria-label="${label}">${svgi(ico)}<span>${label}</span></a>`;
   $('#hdr').innerHTML = `
-    <a class="brand" href="#/"><svg class="mark" viewBox="0 0 24 24" fill="currentColor">${GLYPH.Ring}</svg><div><b>LotR TCG Cube</b><small>Wrachuy's Cubes</small></div></a>
+    <a class="brand" href="#/"><img class="mark" src="../assets/lotr-tcg-cardback.png" alt=""><div><b>LotR TCG Cube</b><small>Wrachuy's Cubes</small></div></a>
     ${S.page === 'home' || S.page === 'rules' ? '' : `<div class="cubesel">${keys.map(k => `<a href="${href(k, S.page === 'draft' && k === 'pool' ? 'list' : S.page)}" class="${k === cube ? 'on' : ''}">${BLOCK_ICON[k] ? `<img class="bi" src="${GEMPI}cultures/${BLOCK_ICON[k]}.svg" alt="" onerror="this.remove()">` : ''}${cubeOf(k).name}</a>`).join('')}</div>`}
     <nav class="tabs">
-      ${S.page === 'home' || S.page === 'rules' ? `<a href="#/fellowship/list">${svgi('grid')}<span>Cards</span></a>` : tab('list', 'grid', 'Cards') + tab('analysis', 'chart', 'Analysis') + (cube === 'pool' ? '' : tab('packs', 'pack', 'Packs') + tab('draft', 'draft', 'Draft'))}
-      <a href="#/rules" class="${S.page === 'rules' ? 'on' : ''}">${svgi('scroll')}<span>Rules</span></a>
+      ${S.page === 'home' || S.page === 'rules' ? `<a href="#/fellowship/list" title="Cards" aria-label="Cards">${svgi('cards')}<span>Cards</span></a>` : tab('list', 'cards', 'Cards') + tab('analysis', 'chart', 'Analysis') + (cube === 'pool' ? '' : tab('packs', 'pack', 'Packs') + tab('draft', 'draft', 'Draft'))}
+      <a href="#/rules" class="${S.page === 'rules' ? 'on' : ''}" title="Rules" aria-label="Rules">${svgi('rules')}<span>Rules</span></a>
     </nav>`;
 }
 
@@ -222,7 +225,7 @@ function home() {
       <div class="meta"><span>${q.sets.length ? q.sets.map(s => ROMAN[s]).join(' · ') : 'Draft pool'}</span><span><b style="color:var(--ink)">${tot}</b> cards${q.key === 'pool' && tot > ents.length ? ` · ${ents.length} unique` : ''}</span></div>
       <div class="cults">${cults.map(k => glyph(k, 22)).join('')}</div></a>`;
   }).join('');
-  $('#main').innerHTML = `<div class="hero"><h1>The Lord of the Rings TCG Cube</h1><svg class="rule" viewBox="0 0 220 12" fill="currentColor">${GLYPH.ornament}</svg></div><div class="cubes">${tiles}</div>`;
+  $('#main').innerHTML = `<div class="hero"><h1>The Lord of the Rings TCG Cube</h1></div><div class="cubes">${tiles}</div>`;
 }
 
 /* ---------- filters bar (shared by list & analysis) ---------- */
@@ -240,13 +243,13 @@ function filterBar(all, opts = {}) {
     <span class="sep"></span>
     <div class="fgroup">${cults.map(k => `<button class="ico ${f.cu.includes(k) ? 'on' : ''}" style="--cc:${CULT[k]}" data-tog="cu" data-v="${k}" title="${k} (${cnt('cu', k)})">${glyph(k)}</button>`).join('')}</div>
     <span class="sep"></span>
-    <div class="fgroup">${types.map(t => `<button class="chip ${f.ty.includes(t) ? 'on' : ''}" data-tog="ty" data-v="${t}" title="${t}">${svgi(t)}${t === 'The One Ring' ? 'Ring' : t}<span class="n">${cnt('ty', t)}</span></button>`).join('')}</div>
+    <div class="fgroup">${types.map(t => `<button class="chip ${f.ty.includes(t) ? 'on' : ''}" data-tog="ty" data-v="${t}" title="${t}">${t === 'The One Ring' ? 'Ring' : t}<span class="n">${cnt('ty', t)}</span></button>`).join('')}</div>
     <span class="sep"></span>
     <div class="fgroup">${RAR.filter(r => all.some(e => e.c.r === r)).map(r => `<button class="chip ${f.r.includes(r) ? 'on' : ''}" data-tog="r" data-v="${r}" title="${RARN[r]}"><span class="rar ${rarCls(r)}">${r}</span></button>`).join('')}</div>
     ${sets.length > 1 ? `<span class="sep"></span><div class="fgroup">${sets.map(s => `<button class="chip ${f.set.includes(String(s)) ? 'on' : ''}" data-tog="set" data-v="${s}" title="${SETN[s]}">${ROMAN[s]}</button>`).join('')}</div>` : ''}
     <span class="sep"></span>
-    <div class="rng" title="Twilight cost">${svgi('twilight')}<select class="sel" data-tw="0">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && tw[0] === v ? 'selected' : ''}>${v === '' ? 'min' : v}</option>`).join('')}</select>–<select class="sel" data-tw="1">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && (tw[1] ?? tw[0]) === v ? 'selected' : ''}>${v === '' ? 'max' : v}</option>`).join('')}</select></div>
-    ${filtered(f) ? `<button class="btn sm" data-act="reset" style="margin-left:auto">${svgi('reset')}Clear</button>` : ''}
+    <div class="rng" title="Twilight cost">${twi('x', 18)}<select class="sel" data-tw="0">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && tw[0] === v ? 'selected' : ''}>${v === '' ? 'min' : v}</option>`).join('')}</select>–<select class="sel" data-tw="1">${['', ...Array.from({length:twMax + 1}, (_, i) => i)].map(v => `<option value="${v}" ${tw && (tw[1] ?? tw[0]) === v ? 'selected' : ''}>${v === '' ? 'max' : v}</option>`).join('')}</select></div>
+    ${filtered(f) ? `<button class="btn sm" data-act="reset" style="margin-left:auto">Clear</button>` : ''}
   </div>`;
 }
 function bindFilters(root, rerender) {
@@ -270,13 +273,13 @@ function listPage() {
   const all = entries(S.cube);
   $('#main').innerHTML = `
     <div class="toolbar"><div class="bar">
-      <div class="search">${svgi('search')}<input id="q" placeholder="Search cards…  e.g.  c:gondor t:companion str>=7" value="${esc(S.f.q)}" autocomplete="off" spellcheck="false"><button class="qclear" id="qx" aria-label="Clear the search" title="Clear">×</button><button class="qhelp" data-tip="${esc(QHELP)}">${svgi('help')}</button></div>
-      <div class="seg" id="views">${[['grid','grid','Visual'],['table','list','Table'],['text','text','Text']].map(([v, i, n]) => `<button data-view="${v}" class="${S.f.view === v ? 'on' : ''}" title="${n}">${svgi(i)}<span>${n}</span></button>`).join('')}</div>
+      <div class="search"><input id="q" placeholder="Search cards…  e.g.  c:gondor t:companion str>=7" value="${esc(S.f.q)}" autocomplete="off" spellcheck="false"><button class="qclear" id="qx" aria-label="Clear the search" title="Clear">×</button><button class="qhelp" data-tip="${esc(QHELP)}" aria-label="How to search">?</button></div>
+      <div class="seg" id="views">${[['grid','Visual'],['table','Table'],['text','Text']].map(([v, n]) => `<button data-view="${v}" class="${S.f.view === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <select class="sel" id="sort" title="Sort">${[['num','Number'],['name','Name'],['tw','Twilight'],['str','Strength'],['vit','Vitality'],['res','Resistance'],['site','Site #'],['cu','Culture'],['ty','Type'],['r','Rarity'],...(S.cube === 'pool' ? [['n','Copies']] : [])].map(([k, n]) => `<option value="${k}" ${S.f.sort === k ? 'selected' : ''}>Sort: ${n}</option>`).join('')}</select>
       <button class="btn" id="dir" title="Direction" style="width:38px;padding:0;justify-content:center">${S.f.dir > 0 ? '↑' : '↓'}</button>
       <select class="sel" id="group" title="Group">${Object.entries(GROUPS).map(([k, g]) => `<option value="${k}" ${S.f.group === k ? 'selected' : ''}>Group: ${g.name}</option>`).join('')}</select>
-      <div class="rng ${S.f.view === 'grid' ? '' : 'hide'}" id="szw" title="Card size">${svgi('grid')}<input type="range" id="size" min="90" max="300" step="10" value="${S.f.size}"></div>
-      <button class="btn mob" id="ftog">${svgi('search')}Filters<span id="fcnt"></span></button>
+      <div class="rng ${S.f.view === 'grid' ? '' : 'hide'}" id="szw" title="Card size"><input aria-label="Card size"  type="range" id="size" min="90" max="300" step="10" value="${S.f.size}"></div>
+      <button class="btn mob" id="ftog">Filters<span id="fcnt"></span></button>
       <span class="count" id="count"></span>
     </div></div>
     <div id="fbar"></div>
@@ -332,7 +335,7 @@ function tableHTML(items) {
   const many = items.some(e => e.n > 1);
   const cols = [['num','#'],['name','Name'],['cu',''],['ty','Type'],['tw','Tw'],['str','Str'],['vit','Vit'],['res','Res/Site'],['r','R'],...(many ? [['n','×']] : []),['','Game text']];
   return `<div class="wrapx"><table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}" class="${S.f.sort === k ? 'on' : ''}">${n}${S.f.sort === k ? (S.f.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead><tbody>${items.map(({c, n}) => `
-    <tr data-id="${c.id}" data-peek="${c.id}"><td class="num">${c.n}</td><td class="nm">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${c.st ? `<small>${esc(c.st)}</small>` : ''}${c.e ? ' <span class="rar" style="width:auto" title="Cube errata">✎</span>' : ''}</td>
+    <tr data-id="${c.id}" data-peek="${c.id}"><td class="num">${c.n}</td><td class="nm">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${c.st ? `<small>${esc(c.st)}</small>` : ''}${errata(c) ? ' <span class="rar" style="width:auto">errata</span>' : ''}</td>
     <td>${glyph(c.cu)}</td><td style="white-space:nowrap">${c.ty === 'The One Ring' ? 'Ring' : c.ty}${c.race ? `<span class="sub"> · ${c.race}</span>` : ''}</td>
     <td class="st">${c.ty === 'Site' || c.tw == null ? '' : twi(c.tw, 20)}</td><td class="st">${c.str ?? ''}</td><td class="st">${c.vit ?? ''}</td><td class="st">${c.res ?? (c.site != null ? `<span class="sub">${c.site}</span>` : '')}</td>
     <td><span class="rar ${rarCls(c.r)}">${c.r}</span></td>${many ? `<td class="st">${n > 1 ? n : ''}</td>` : ''}<td class="gt gtext">${gtext(c.g)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -342,7 +345,7 @@ function spoilHTML({c, n}) {
     <div class="t">${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}${n > 1 ? ` <span class="sub">×${n}</span>` : ''}</div>
     <div class="m">${glyph(c.cu, 16)}<span>${c.ty}${c.race ? ' · ' + c.race : ''}</span><span>${statLine(c)}</span><span class="rar ${rarCls(c.r)}">${c.r}</span></div>
     ${c.st ? `<div class="sub" style="font-style:italic;margin:-2px 0 4px">${esc(c.st)}</div>` : ''}
-    <div class="g gtext">${gtext(c.e || c.g)}</div></div></div>`;
+    <div class="g gtext">${gtext(errata(c) || c.g)}</div></div></div>`;
 }
 
 /* ---------- card modal ---------- */
@@ -366,7 +369,7 @@ function openCard(id, order) {
       <div class="ttl">${glyph(c.cu)}<div><h2>${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}</h2>${c.st ? `<div class="s">${esc(c.st)}</div>` : ''}</div></div>
       <div class="stats">${stats.map(([k, ic, v, n]) => `<div class="stat ${k}">${k === 'tw' ? twi(v, 22) : stati(ic)}<b>${v}</b><span>${n}</span></div>`).join('')}</div>
       <div class="gtext">${gtext(c.g) || '<span class="sub">No game text.</span>'}</div>
-      ${c.e ? `<div class="errata"><span class="lbl">Cube errata</span><div class="gtext">${gtext(c.e)}</div></div>` : ''}
+      ${errata(c) ? `<div class="errata"><span class="lbl">Cube errata</span><div class="gtext">${gtext(c.e)}</div></div>` : ''}
       <dl class="kv">
         <dt>Card</dt><dd>${c.n} · <span class="rar ${rarCls(c.r)}" style="width:auto">${RARN[c.r] || c.r}</span> · ${SETN[c.set]}</dd>
         <dt>Type</dt><dd>${c.cu === 'Ring' || c.cu === 'Site' ? '' : c.cu + ' '}${c.ty}${c.race ? ' · ' + c.race : ''}${c.ic ? ' · ' + c.ic.join(', ') : ''}${c.side ? ` · ${c.side === 'FP' ? 'Free Peoples' : 'Shadow'}` : ''}</dd>
@@ -375,7 +378,7 @@ function openCard(id, order) {
         ${c.home ? `<dt>Home</dt><dd>Site ${c.home}</dd>` : ''}
         ${c.blk ? `<dt>Block</dt><dd>${c.blk}${c.dir ? ' · ' + c.dir : ''}</dd>` : ''}
         <dt>In cubes</dt><dd class="pills">${Object.keys(inC).map(k => `<a class="pill" href="#/${k}/list">${CUBES[k].name}</a>`).join('')}</dd>
-        ${c.img ? `<dt>Links</dt><dd class="pills"><a class="pill" href="${WIKI(c)}" target="_blank" rel="noopener">${svgi('link')} Wiki</a><a class="pill" href="${IMG(c)}" target="_blank" rel="noopener">${svgi('eye')} Image</a></dd>` : ''}
+        ${c.img ? `<dt>Links</dt><dd class="pills"><a class="pill" href="${WIKI(c)}" target="_blank" rel="noopener">${svgi('link')} Wiki</a><a class="pill" href="${IMG(c)}" target="_blank" rel="noopener">${svgi('link')} Image</a></dd>` : ''}
       </dl>
     </div></div>
     ${i > 0 ? '<button class="mnav" data-nav="-1" style="left:10px">‹</button>' : ''}${i >= 0 && i < order.length - 1 ? '<button class="mnav" data-nav="1" style="right:10px">›</button>' : ''}`;
@@ -421,7 +424,7 @@ function place(el, e, w) {
 document.addEventListener('mousemove', e => {
   if (!canHover) return;
   const p = e.target.closest('[data-peek]');
-  if (p && !MODAL) { const c = CARD[p.dataset.peek]; if (peek.dataset.id !== c.id) { peek.dataset.id = c.id; peek.innerHTML = `<img src="${IMG(c)}" alt="">`; peek.style.width = c.ty === 'Site' ? '340px' : '250px'; } peek.style.display = 'block'; place(peek, e, peek.offsetWidth); }
+  if (p && !MODAL && CARD[p.dataset.peek].img) { const c = CARD[p.dataset.peek]; if (peek.dataset.id !== c.id) { peek.dataset.id = c.id; peek.innerHTML = `<img src="${IMG(c)}" alt="">`; peek.style.width = c.ty === 'Site' ? '340px' : '250px'; } peek.style.display = 'block'; place(peek, e, peek.offsetWidth); }
   else peek.style.display = 'none';
   const t = e.target.closest('[data-tip]');
   if (t) { tip.innerHTML = t.dataset.tip; tip.style.display = 'block'; place(tip, e, tip.offsetWidth); }

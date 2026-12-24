@@ -79,13 +79,14 @@ function scatter(pts, xk, yk) {
   });
   return s + `<line class="ax" x1="${pl}" x2="${w - pr}" y1="${Y(y0)}" y2="${Y(y0)}"/></svg>`;
 }
-const AXN = {tw:'Twilight', str:'Strength', vit:'Vitality', res:'Resistance', site:'Site'};
+const SHORT = {Companion:'Comp.', Minion:'Min.', Possession:'Poss.', Artifact:'Art.', Condition:'Cond.'};
+const AXN = {tw:'Twilight', str:'Strength', vit:'Vitality', site:'Site'};
 
 function panel(cls, title, body, extra = '') { return `<div class="panel ${cls}"><div class="ph"><h2>${title}</h2><div class="sp2">${extra}</div></div>${body}</div>`; }
 
 function draw() {
   const all = entries(S.cube);
-  $('#fbar').innerHTML = filterBar(all) + `<div class="bar" style="margin-top:8px"><div class="search" style="max-width:520px">${svgi('search')}<input id="aq" placeholder="Refine…  c:sauron  t:minion  tw<=3" value="${esc(S.f.q)}" autocomplete="off"><button class="qclear" id="aqx" aria-label="Clear the search" title="Clear">×</button></div><a class="btn" href="${href(S.cube, 'list', S.f)}">${svgi('grid')}View these cards</a></div>`;
+  $('#fbar').innerHTML = filterBar(all) + `<div class="bar" style="margin-top:8px"><div class="search" style="max-width:520px"><input id="aq" placeholder="Refine…  c:sauron  t:minion  tw<=3" value="${esc(S.f.q)}" autocomplete="off"><button class="qclear" id="aqx" aria-label="Clear the search" title="Clear">×</button></div><a class="btn" href="${href(S.cube, 'list', S.f)}">${svgi('cards')}View these cards</a></div>`;
   const aq = $('#aq'); let tm; aq.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.f.q = aq.value; syncHash(); drawBody(); }, 200); };
   $('#aqx').onclick = () => { clearTimeout(tm); S.f.q = ''; syncHash(); draw(); $('#aq').focus(); };
   drawBody();
@@ -132,7 +133,7 @@ function drawBody() {
   // scatter
   const chars = L.filter(e => AX.who.includes(e.c.ty) && e.c[AX.x] != null && e.c[AX.y] != null);
   const axSel = (id, v) => `<select class="sel" data-ax="${id}">${Object.entries(AXN).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-  const who = ['Companion','Ally','Minion'].map(t => `<button class="chip ${AX.who.includes(t) ? 'on' : ''}" data-who="${t}">${svgi(t)}${t}</button>`).join('');
+  const who = ['Companion','Ally','Minion'].map(t => `<button class="chip ${AX.who.includes(t) ? 'on' : ''}" data-who="${t}">${t}</button>`).join('');
   const scPanel = panel('s7', 'Characters', `<div class="bar" style="margin-bottom:6px">${who}</div>` + scatter(chars, AX.x, AX.y), `${axSel('x', AX.x)}<span class="sub">vs</span>${axSel('y', AX.y)}`);
 
   // heatmap culture x type
@@ -140,7 +141,7 @@ function drawBody() {
   const hm = {}; let hmMax = 1;
   L.forEach(e => { const k = e.c.cu + '|' + e.c.ty; hm[k] = (hm[k] || 0) + e.n; hmMax = Math.max(hmMax, hm[k]); });
   const cell = (cu, t) => { const v = hm[cu + '|' + t] || 0; const a = v ? .12 + .88 * Math.sqrt(v / hmMax) : 0; return `<td style="background:${v ? `rgba(236,236,236,${a.toFixed(2)})` : 'rgb(255 255 255/.03)'};color:${a > .55 ? '#141414' : 'var(--ink2)'}" data-act="cu:${cu}|ty:${t}" ${tipAttr(`<b>${cu} · ${t}</b><div class="tr"><span>Cards</span><b>${v}</b></div>`)}>${v || ''}</td>`; };
-  const hmPanel = panel('s5', 'Culture × Type', `<div class="wrapx"><table class="hm"><tr><th></th>${types.map(t => `<th title="${t}">${svgi(t)}</th>`).join('')}</tr>${cults.map(cu => `<tr><th class="r" data-act="cu:${cu}" style="cursor:pointer">${glyph(cu, 18)}</th>${types.map(t => cell(cu, t)).join('')}</tr>`).join('')}</table></div>`);
+  const hmPanel = panel('s5', 'Culture × Type', `<div class="wrapx"><table class="hm"><tr><th></th>${types.map(t => `<th title="${t}">${SHORT[t] || t}</th>`).join('')}</tr>${cults.map(cu => `<tr><th class="r" data-act="cu:${cu}" style="cursor:pointer">${glyph(cu, 18)}</th>${types.map(t => cell(cu, t)).join('')}</tr>`).join('')}</table></div>`);
 
   // keywords, races, phases
   const cnt = (f) => { const m = {}; L.forEach(e => f(e.c).forEach(k => { if (k) m[k] = (m[k] || 0) + e.n; })); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
