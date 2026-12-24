@@ -249,7 +249,7 @@ h2{font-size:var(--fs-3);color:var(--ink)}
 .kv dd{margin:0;color:var(--ink-2)}
 .kv dd a{text-decoration:underline;text-decoration-color:var(--line-ctl);text-underline-offset:3px}
 .pills{display:flex;gap:var(--sp-1);flex-wrap:wrap}
-.pill{display:inline-flex;align-items:center;height:22px;font:700 var(--fs-1) var(--font);border:var(--hairline) solid var(--line-ctl);border-radius:var(--r-ctl);padding:0 var(--sp-2);color:var(--ink);background:linear-gradient(var(--btn-top),var(--btn-bot));box-shadow:var(--btn-shadow);cursor:pointer}
+.pill{display:inline-flex;align-items:center;gap:5px;text-decoration:none;height:22px;font:700 var(--fs-1) var(--font);border:var(--hairline) solid var(--line-ctl);border-radius:var(--r-ctl);padding:0 var(--sp-2);color:var(--ink);background:linear-gradient(var(--btn-top),var(--btn-bot));box-shadow:var(--btn-shadow);cursor:pointer}
 @media (hover:hover){.pill:hover{filter:brightness(1.08)}}
 .mnav{position:absolute;top:50%;transform:translateY(-50%);width:var(--ctl-h);height:var(--ctl-h);border:var(--hairline) solid var(--line-ctl);border-radius:var(--r-ctl);background:linear-gradient(var(--btn-top),var(--btn-bot));box-shadow:var(--btn-shadow);color:var(--ink);font-size:var(--fs-5);line-height:1;z-index:101;display:grid;place-items:center}
 @media (hover:hover){.mnav:hover{filter:brightness(1.08)}}
@@ -259,6 +259,7 @@ h2{font-size:var(--fs-3);color:var(--ink)}
 /* ---------- hover preview (beside, never over; no pointer) ---------- */
 #peek{position:fixed;z-index:90;width:clamp(240px,20vw,300px);pointer-events:none;border-radius:var(--card-radius);overflow:hidden;box-shadow:var(--shadow-2);display:none;animation:fade .1s}
 #peek img{width:100%;display:block}
+.sheen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none} /* the light on a foil card (foil.js) */
 
 /* ---------- analysis ---------- */
 .dash{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--sp-3)}

@@ -9,7 +9,10 @@ const cubes = read('cubes.json').map(q => ({key:q.id, name:q.name, sets:SETS[q.i
   list:Object.values(q.pool).flat().sort(([a], [b]) => at(a).set - at(b).set || at(a).num - at(b).num)}));
 const used = new Set(cubes.flatMap(q => q.list.map(([id]) => id)));
 const list = [...cards.values()].filter(c => used.has(c.id)).map(({kind, ...c}) => {
-  if (/^own\//.test(c.img)) delete c.img; // pictures of our own are only on the server, behind the invite; the page writes the card out
+  if (/^own\//.test(c.img)) { // pictures of our own lie here too, under the card's number (the owner made them public)
+    c.img = `own/${c.id}.webp`;
+    if (!fs.existsSync(path.join(import.meta.dirname, c.img))) throw new Error('put the picture there first: ' + c.img);
+  }
   return c;
 });
 fs.writeFileSync(path.join(import.meta.dirname, 'data.js'), 'window.CUBE_DATA=' + JSON.stringify({cards:list, cubes}) + ';\n');

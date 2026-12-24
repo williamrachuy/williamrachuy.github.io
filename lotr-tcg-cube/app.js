@@ -29,7 +29,10 @@ const RARN = {C:'Common',U:'Uncommon',R:'Rare','R+':'Rare+',P:'Promo'};
 const SIDES = [['FP','Free Peoples'],['S','Shadow'],['Site','Sites'],['Ring','The One Ring']];
 const COUNTS_IN = {}; // id -> {cubeKey:count}
 D.cubes.forEach(q => q.list.forEach(([id, n]) => (COUNTS_IN[id] = COUNTS_IN[id] || {})[q.key] = n));
-const IMG = c => c.img ? 'https://cdn.lotrtcgpc.net/cards/' + c.img : 'data:,'; // no picture: the card is written out (__fb)
+const OWN = c => /^own\//.test(c.img); // a picture of this site's own: the Ring-bearers Aragorn and Legolas, which no card site has
+const IMG = c => OWN(c) ? c.img : c.img ? 'https://cdn.lotrtcgpc.net/cards/' + c.img : 'data:,'; // no picture: the card is written out (__fb)
+/* Reflections was printed on foil only (foil.js). Its light needs leave to read the picture; without that it comes as a plain one. */
+const FOIL = c => c.img && (c.set === 9 || c.set === 0) ? ` crossorigin="anonymous" data-foil="${c.id}"` : '';
 /* Every list runs in this order, whatever it is grouped or sorted by: the Rings, the Ring-bearers, the card pool, the sites. */
 const PARTS = [['The One Ring', 'Ring', 'Rings'], ['Ring-bearers', 'Ring-bearer', 'Ring-bearers'], null, ['Sites', 'site', 'sites']], POOL = 2;
 const part = c => c.ty === 'The One Ring' ? 0 : c.rb ? 1 : c.ty === 'Site' ? 3 : POOL;
@@ -187,8 +190,11 @@ function fallback(c) {
   if (c.site != null && c.ty !== 'Site') st.push(stati('sitenum') + c.site);
   return `<div class="fb" style="--cc:${CULT[c.cu]}"><div class="ft">${c.ty === 'Site' ? `<span class="tw">${c.site}</span>` : c.tw != null ? twi(c.tw) : ''}<span>${c.u ? '<span class="uq">•</span>' : ''}${esc(c.t)}</span></div>${c.st ? `<div class="fs">${esc(c.st)}</div>` : ''}<div class="fs" style="font-style:normal;font-size:.85em">${glyph(c.cu, 14)} ${c.ty}${c.race ? ' · ' + c.race : ''}</div><div class="fx gtext">${gtext(c.g)}</div><div class="fst">${st.join(' ')}</div></div>`;
 }
-window.__fb = el => { const h = el.closest('[data-id]'); if (!h) return; const c = CARD[h.dataset.id]; el.outerHTML = fallback(c); };
-const imgTag = c => `<img loading="lazy" decoding="async" src="${IMG(c)}" alt="${esc(c.name)}" onerror="__fb(this)">`;
+window.__fb = el => {
+  if (el.crossOrigin != null) { el.removeAttribute('data-foil'); el.removeAttribute('crossorigin'); el.src = el.src; return; }
+  const h = el.closest('[data-id]'); if (!h) return; const c = CARD[h.dataset.id]; el.outerHTML = fallback(c);
+};
+const imgTag = c => `<img loading="lazy" decoding="async"${FOIL(c)} src="${IMG(c)}" alt="${esc(c.name)}" onerror="__fb(this)">`;
 function cardHTML(c, n, extra = '') {
   const cap = [n > 1 ? `<b class="ct-qty">×${n}</b>` : '', errata(c) ? '<span class="ct-er">Cube errata</span>' : '', c.tags ? `<span>${c.tags.join(' ')}</span>` : ''].filter(Boolean).join('');
   return `<div class="card${c.ty === 'Site' ? ' site' : ''}" data-id="${c.id}" style="--cc:${CULT[c.cu]}" ${extra}><div class="cf">${imgTag(c)}</div>${cap ? `<div class="ct-cap">${cap}</div>` : ''}</div>`;
@@ -378,7 +384,7 @@ function openCard(id, order) {
         ${c.home ? `<dt>Home</dt><dd>Site ${c.home}</dd>` : ''}
         ${c.blk ? `<dt>Block</dt><dd>${c.blk}${c.dir ? ' · ' + c.dir : ''}</dd>` : ''}
         <dt>In cubes</dt><dd class="pills">${Object.keys(inC).map(k => `<a class="pill" href="#/${k}/list">${CUBES[k].name}</a>`).join('')}</dd>
-        ${c.img ? `<dt>Links</dt><dd class="pills"><a class="pill" href="${WIKI(c)}" target="_blank" rel="noopener">${svgi('link')} Wiki</a><a class="pill" href="${IMG(c)}" target="_blank" rel="noopener">${svgi('link')} Image</a></dd>` : ''}
+        ${c.img ? `<dt>Links</dt><dd class="pills">${OWN(c) ? '' : `<a class="pill" href="${WIKI(c)}" target="_blank" rel="noopener">${svgi('link')} Wiki</a>`}<a class="pill" href="${IMG(c)}" target="_blank" rel="noopener">${svgi('link')} Image</a></dd>` : ''}
       </dl>
     </div></div>
     ${i > 0 ? '<button class="mnav" data-nav="-1" style="left:10px">‹</button>' : ''}${i >= 0 && i < order.length - 1 ? '<button class="mnav" data-nav="1" style="right:10px">›</button>' : ''}`;
@@ -424,7 +430,7 @@ function place(el, e, w) {
 document.addEventListener('mousemove', e => {
   if (!canHover) return;
   const p = e.target.closest('[data-peek]');
-  if (p && !MODAL && CARD[p.dataset.peek].img) { const c = CARD[p.dataset.peek]; if (peek.dataset.id !== c.id) { peek.dataset.id = c.id; peek.innerHTML = `<img src="${IMG(c)}" alt="">`; peek.style.width = c.ty === 'Site' ? '340px' : '250px'; } peek.style.display = 'block'; place(peek, e, peek.offsetWidth); }
+  if (p && !MODAL && CARD[p.dataset.peek].img) { const c = CARD[p.dataset.peek]; if (peek.dataset.id !== c.id) { peek.dataset.id = c.id; peek.innerHTML = `<img${FOIL(c)} src="${IMG(c)}" alt="">`; peek.style.width = c.ty === 'Site' ? '340px' : '250px'; } peek.style.display = 'block'; place(peek, e, peek.offsetWidth); }
   else peek.style.display = 'none';
   const t = e.target.closest('[data-tip]');
   if (t) { tip.innerHTML = t.dataset.tip; tip.style.display = 'block'; place(tip, e, tip.offsetWidth); }
