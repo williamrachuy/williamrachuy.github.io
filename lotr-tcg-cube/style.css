@@ -177,9 +177,13 @@ h2{font-size:var(--fs-3);color:var(--ink)}
 .card img,.sp img{clip-path:inset(0 max(1px,.5%) max(1px,.5%) 0)}
 .card .cf:has(>img){background:#050505}
 @media (hover:hover){.card:hover .cf{box-shadow:0 1px 2px rgb(0 0 0/.55),0 2px 6px rgb(0 0 0/.35),var(--glow)}}
+/* the light multiplies as well, as at the tables: the picture grows brighter and keeps its colours */
+.card .cf>img,.card .cf>.sheen{transition:filter var(--dur-fast)}
+@media (hover:hover){.card:hover .cf>:is(img,.sheen),.flip:hover .back{filter:brightness(1.12) contrast(1.03)}}
+:is(.picked,.card.sel) .cf>:is(img,.sheen),.card:focus-visible .cf>:is(img,.sheen){filter:brightness(1.16) contrast(1.03)}
 .card:focus-visible{outline:0}
 .card:focus-visible .cf{box-shadow:var(--glow)}
-.picked .cf::after,.card.sel .cf::after{box-shadow:var(--sel-ring);background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.picked .cf::after,.card.sel .cf::after{box-shadow:var(--sel-ring),inset 0 0 8px 2px rgb(255 255 255/.4);background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .ct-cap{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-1h);padding:var(--sp-1) 1px 0;font:700 var(--fs-1)/1.3 var(--font);color:var(--ink-2);pointer-events:none}
 .ct-qty{color:var(--ink)}
 .ct-er{color:var(--ink);font-style:italic}
